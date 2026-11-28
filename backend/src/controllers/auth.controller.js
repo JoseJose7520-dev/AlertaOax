@@ -13,6 +13,7 @@ import { comprobarCodigo, guardarCodigo, segundosDesdeEnvio } from '../models/ve
 import { enviarCodigoVerificacion, enviarRecuperacion } from '../utils/correo.js'
 import { verificarCredencialGoogle } from '../utils/google.js'
 import { errorInstitucion, errorNombre, errorPassword } from '../utils/validaciones.js'
+import { registrarAccesoFallido } from '../utils/accesosFallidos.js'
 
 const COSTO_BCRYPT = 10
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -54,10 +55,17 @@ function validarPassword(password, confirmacion) {
   }
 }
 
-/** Revisa que la cuenta pueda entrar (activa y, si es autoridad, aprobada) y emite el JWT. */
-function emitirSesion(usuario) {
-  if (!usuario.activo) throw new ErrorHttp(403, 'Tu cuenta está desactivada. Contacta al administrador.')
+/**
+ * Revisa que la cuenta pueda entrar (activa y, si es autoridad, aprobada) y emite el JWT.
+ * Si recibe `req` (inicio de sesión), un rechazo queda en el registro de accesos fallidos.
+ */
+function emitirSesion(usuario, req = null) {
+  if (!usuario.activo) {
+    if (req) registrarAccesoFallido(req, 'cuenta_desactivada', usuario.correo)
+    throw new ErrorHttp(403, 'Tu cuenta está desactivada. Contacta al administrador.')
+  }
   if (usuario.rol === 'autoridad' && usuario.estado_validacion !== 'aprobada') {
+    if (req) registrarAccesoFallido(req, 'autoridad_no_aprobada', usuario.correo)
     throw new ErrorHttp(
       403,
       usuario.estado_validacion === 'rechazada'
@@ -140,10 +148,14 @@ export async function verificarCorreo(req, res) {
   if (!/^\d{6}$/.test(codigo)) throw new ErrorHttp(400, 'El código tiene 6 números.')
 
   const usuario = await buscarPorCorreo(correo)
-  if (!usuario) throw new ErrorHttp(400, 'El código no es correcto.')
+  if (!usuario) {
+    registrarAccesoFallido(req, 'codigo_incorrecto', correo)
+    throw new ErrorHttp(400, 'El código no es correcto.')
+  }
   if (usuario.correo_verificado) throw new ErrorHttp(400, 'Este correo ya está confirmado. Inicia sesión.')
 
   const resultado = await comprobarCodigo(usuario.id, hashCodigo(usuario.id, codigo))
+  if (resultado === 'incorrecto' || resultado === 'vencido') registrarAccesoFallido(req, 'codigo_incorrecto', correo)
   if (resultado === 'incorrecto') throw new ErrorHttp(400, 'El código no es correcto. Revísalo e inténtalo de nuevo.')
   if (resultado === 'vencido') {
     throw new ErrorHttp(400, 'El código venció o tuvo demasiados intentos. Pide uno nuevo.', { codigoVencido: true })
@@ -190,7 +202,10 @@ export async function iniciarSesion(req, res) {
 
   const usuario = await buscarPorCorreo(correo)
   const coincide = await bcrypt.compare(password, usuario?.password_hash ?? HASH_FALSO)
-  if (!usuario || !coincide) throw new ErrorHttp(401, 'Correo o contraseña incorrectos.')
+  if (!usuario || !coincide) {
+    registrarAccesoFallido(req, 'credenciales', correo)
+    throw new ErrorHttp(401, 'Correo o contraseña incorrectos.')
+  }
 
   if (perfil === 'ciudadano' && usuario.rol !== 'ciudadano') {
     throw new ErrorHttp(403, 'Esta cuenta no es de ciudadano. Elige el perfil de autoridad.')
@@ -208,7 +223,7 @@ export async function iniciarSesion(req, res) {
     throw new ErrorHttp(403, 'Antes de entrar confirma tu correo con el código de 6 dígitos que te enviamos.', { verificarCorreo: true, correo: usuario.correo })
   }
 
-  res.json(emitirSesion(usuario))
+  res.json(emitirSesion(usuario, req))
 }
 
 /**
@@ -240,7 +255,10 @@ export async function restablecerPassword(req, res) {
   validarPassword(req.body?.password, req.body?.confirmarPassword)
   const passwordHash = await bcrypt.hash(req.body.password, COSTO_BCRYPT)
   const usuarioId = await usarRecuperacion(hashToken(token), passwordHash)
-  if (!usuarioId) throw new ErrorHttp(400, 'El enlace ya venció o ya se usó. Pide uno nuevo.')
+  if (!usuarioId) {
+    registrarAccesoFallido(req, 'enlace_invalido', null)
+    throw new ErrorHttp(400, 'El enlace ya venció o ya se usó. Pide uno nuevo.')
+  }
   res.json({ mensaje: 'Listo. Ya puedes iniciar sesión con tu nueva contraseña.' })
 }
 
@@ -252,7 +270,15 @@ export async function restablecerPassword(req, res) {
  *   formulario). No se pide el código de 6 dígitos: Google ya confirmó que el correo es de quien entra.
  */
 export async function accesoGoogle(req, res) {
-  const { sub, correo, nombre } = await verificarCredencialGoogle(req.body?.credential)
+  let credencial
+  try {
+    credencial = await verificarCredencialGoogle(req.body?.credential)
+  } catch (err) {
+    // Solo cuenta como intento fallido si Google rechazó la credencial (no si falta configurarlo)
+    if (err?.estado === 401) registrarAccesoFallido(req, 'google_invalido', null)
+    throw err
+  }
+  const { sub, correo, nombre } = credencial
 
   let usuario = await buscarPorGoogle(sub)
   if (!usuario) {
@@ -263,7 +289,7 @@ export async function accesoGoogle(req, res) {
       usuario = await buscarPorId(usuario.id)
     }
   }
-  if (usuario) return res.json(emitirSesion(usuario))
+  if (usuario) return res.json(emitirSesion(usuario, req))
 
   const region = await buscarRegionPorNombre(texto(req.body?.region))
   if (!region || req.body?.aceptaTerminos !== true) {
@@ -328,7 +354,10 @@ export async function cambiarMiPassword(req, res) {
 
   if (usuario.password_definida) {
     if (typeof actual !== 'string' || !actual) throw new ErrorHttp(400, 'Escribe tu contraseña actual.')
-    if (!(await bcrypt.compare(actual, usuario.password_hash))) throw new ErrorHttp(400, 'La contraseña actual no es correcta.')
+    if (!(await bcrypt.compare(actual, usuario.password_hash))) {
+      registrarAccesoFallido(req, 'password_actual', usuario.correo)
+      throw new ErrorHttp(400, 'La contraseña actual no es correcta.')
+    }
     if (actual === password) throw new ErrorHttp(400, 'La nueva contraseña debe ser distinta de la actual.')
   }
   validarPassword(password, confirmarPassword)
@@ -394,7 +423,10 @@ export async function eliminarMiCuenta(req, res) {
   const { password, confirmacion } = req.body ?? {}
   if (usuario.password_definida) {
     if (typeof password !== 'string' || !password) throw new ErrorHttp(400, 'Escribe tu contraseña para confirmar.')
-    if (!(await bcrypt.compare(password, usuario.password_hash))) throw new ErrorHttp(400, 'La contraseña no es correcta.')
+    if (!(await bcrypt.compare(password, usuario.password_hash))) {
+      registrarAccesoFallido(req, 'password_eliminar', usuario.correo)
+      throw new ErrorHttp(400, 'La contraseña no es correcta.')
+    }
   } else if (texto(confirmacion).toUpperCase() !== PALABRA_ELIMINAR) {
     throw new ErrorHttp(400, `Escribe ${PALABRA_ELIMINAR} para confirmar.`)
   }

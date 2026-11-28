@@ -52,14 +52,8 @@
       }
     </script>
 
-    <script>
-      // Aplica el tema antes de pintar para evitar un destello de color
-      try {
-        var t = localStorage.getItem('alertaoax-tema')
-        if (t !== 'claro' && t !== 'oscuro') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro'
-        document.documentElement.dataset.tema = t
-      } catch (e) { document.documentElement.dataset.tema = 'claro' }
-    </script>
+    <!-- Aplica el tema antes de pintar (archivo aparte para permitir una CSP sin scripts en línea) -->
+    <script src="/tema.js"></script>
   </head>
   <body>
     <noscript>AlertaOax necesita JavaScript activado. Ante una emergencia llama al 911.</noscript>
