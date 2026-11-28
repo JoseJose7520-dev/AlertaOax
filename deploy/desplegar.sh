@@ -8,7 +8,7 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DESTINO="${DESTINO:-/var/www/alertaoax}"           # carpeta que sirve Nginx
 APP="${PM2_APP:-alertaoax-api}"                    # nombre del proceso en PM2
-SALUD="${URL_SALUD:-https://alertaoax.duckdns.org/api/health}"
+SALUD="${URL_SALUD:-https://alertaoax.online/api/health}"
 
 paso() { echo; echo "==> $*"; }
 falla() { echo "ERROR: $*" >&2; exit 1; }

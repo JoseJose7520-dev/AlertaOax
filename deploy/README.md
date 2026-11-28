@@ -13,7 +13,7 @@ El script hace, en orden, y se detiene en el primer error:
 3. Reinicia la API con PM2 (`alertaoax-api`).
 4. Compila el frontend (`npm run build`).
 5. Publica la compilación en `/var/www/alertaoax` (conserva los archivos de verificación de Google Search Console).
-6. Comprueba que `https://alertaoax.duckdns.org/api/health` responda; si no, muestra los últimos registros de PM2.
+6. Comprueba que `https://alertaoax.online/api/health` responda; si no, muestra los últimos registros de PM2.
 
 Variables opcionales: `DESTINO` (carpeta de Nginx), `PM2_APP` (nombre del proceso), `URL_SALUD` (dirección de la revisión) y `SIN_PULL=1` (despliega lo que ya está en la carpeta, sin descargar).
 
