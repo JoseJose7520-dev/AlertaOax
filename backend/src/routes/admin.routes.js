@@ -5,6 +5,8 @@ import { verificarToken } from '../middlewares/verificarToken.js'
 import { verificarRol } from '../middlewares/verificarRol.js'
 import { env } from '../config/env.js'
 import { enviarResultadoAutoridad } from '../utils/correo.js'
+import { resumenAccesosFallidos } from '../models/seguridad.model.js'
+import { MOTIVOS } from '../utils/accesosFallidos.js'
 import { cambiarActivo, listarAutoridades, listarUsuarios, obtenerMetricas, validarAutoridad } from '../models/admin.model.js'
 
 const router = Router()
@@ -69,6 +71,14 @@ router.put('/authorities/:id/validate', asyncHandler(async (req, res) => {
       ? 'Autoridad aprobada. Le avisamos por correo y ya puede publicar alertas.'
       : 'Solicitud rechazada. Le avisamos por correo; su cuenta sigue activa como ciudadano.',
   })
+}))
+
+// GET /api/admin/accesos-fallidos?dias=7   (AO-422)
+// Intentos de acceso fallidos de los últimos 1, 7 o 30 días: totales, correos e IP con más intentos y los últimos 100.
+router.get('/accesos-fallidos', asyncHandler(async (req, res) => {
+  const dias = Number.parseInt(req.query.dias, 10) || 7
+  if (![1, 7, 30].includes(dias)) throw new ErrorHttp(400, 'Elige 1, 7 o 30 días.')
+  res.json({ ...(await resumenAccesosFallidos(dias)), motivos: MOTIVOS })
 }))
 
 export default router

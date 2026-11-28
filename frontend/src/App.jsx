@@ -22,6 +22,7 @@ import NoEncontrada from './pages/NoEncontrada.jsx'
 import OlvidePassword from './pages/OlvidePassword.jsx'
 import RestablecerPassword from './pages/RestablecerPassword.jsx'
 import Usuarios from './pages/admin/Usuarios.jsx'
+import Seguridad from './pages/admin/Seguridad.jsx'
 import Perfil from './pages/Perfil.jsx'
 
 const MENU_AUTORIDAD = [
@@ -33,6 +34,7 @@ const MENU_ADMIN = [
   { a: '/admin', texto: 'Resumen', icono: 'grafica', exacta: true },
   { a: '/admin/autoridades', texto: 'Autoridades', icono: 'escudo' },
   { a: '/admin/usuarios', texto: 'Usuarios', icono: 'usuarios' },
+  { a: '/admin/seguridad', texto: 'Seguridad', icono: 'candado' },
   { a: '/autoridad', texto: 'Publicar alerta', corto: 'Publicar', icono: 'megafono' },
   { a: '/autoridad/alertas', texto: 'Alertas publicadas', corto: 'Alertas', icono: 'lista' },
 ]
@@ -89,6 +91,7 @@ export default function App() {
           <Route index element={<Resumen />} />
           <Route path="autoridades" element={<Autoridades />} />
           <Route path="usuarios" element={<Usuarios />} />
+          <Route path="seguridad" element={<Seguridad />} />
           <Route path="perfil" element={<Perfil />} />
         </Route>
       </Route>

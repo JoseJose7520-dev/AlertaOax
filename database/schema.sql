@@ -262,3 +262,16 @@ UPDATE planes_familiares SET migrado = TRUE WHERE NOT migrado;
 -- ============================================================
 -- Historial del refugio: cuándo y por qué se habilitó (p. ej. «Se habilitó en abril de 2025 por un incendio»).
 ALTER TABLE albergues ADD COLUMN IF NOT EXISTS nota VARCHAR(300);
+
+-- AO-422: registro de accesos fallidos (contraseña incorrecta, código equivocado, demasiados intentos, etc.).
+-- Lo consulta el administrador en «Seguridad». Se guardan 90 días; nunca se guarda la contraseña escrita.
+CREATE TABLE IF NOT EXISTS accesos_fallidos (
+    id         SERIAL PRIMARY KEY,
+    correo     VARCHAR(160),
+    ip         VARCHAR(64),
+    motivo     VARCHAR(40)  NOT NULL,
+    ruta       VARCHAR(80),
+    agente     VARCHAR(200),
+    creado_en  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_accesos_fallidos_fecha ON accesos_fallidos (creado_en DESC);

@@ -3,6 +3,7 @@ import rateLimit from 'express-rate-limit'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { verificarToken } from '../middlewares/verificarToken.js'
 import { bloquearBots } from '../middlewares/antiSpam.js'
+import { registrarAccesoFallido } from '../utils/accesosFallidos.js'
 import {
   accesoGoogle, cambiarAvisos, cambiarMiPassword, editarPerfil, eliminarMiCuenta, iniciarSesion, olvidePassword, perfilActual, reenviarCodigo,
   registrar, restablecerPassword, solicitarAutoridad, verificarCorreo,
@@ -10,12 +11,21 @@ import {
 
 const router = Router()
 
+// Cuando alguien rebasa el límite se registra como acceso fallido (AO-422) antes de responder 429.
+// Se anota el primer bloqueo y luego 1 de cada 10, para que un ataque no llene la base de registros repetidos.
+const alRebasar = (req, res, _next, opciones) => {
+  const exceso = (req.rateLimit?.used ?? req.rateLimit?.current ?? 0) - (req.rateLimit?.limit ?? 0)
+  if (exceso <= 1 || exceso % 10 === 1) registrarAccesoFallido(req, 'demasiados_intentos')
+  res.status(opciones.statusCode).json(opciones.message)
+}
+
 // Frena intentos masivos de adivinar contraseñas
 const limitarIntentos = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: alRebasar,
   message: { mensaje: 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' },
 })
 
@@ -25,6 +35,7 @@ const limitarCorreos = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: alRebasar,
   message: { mensaje: 'Ya pediste varios enlaces. Espera 15 minutos e inténtalo de nuevo.' },
 })
 
