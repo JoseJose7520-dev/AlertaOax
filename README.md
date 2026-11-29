@@ -47,7 +47,8 @@ Organizamos el proyecto con **Scrum**, en cinco etapas cortas (sprints): prepara
 
 ## Documentación
 
-- [Manual de usuario](docs/manual/Manual_de_Usuario_AlertaOax.pdf): cómo usar la página paso a paso, con capturas.
+- [Manual de usuario](docs/manual/Manual_de_Usuario_AlertaOax.pdf): cómo entrar y usar cada función según tu perfil (ciudadano, autoridad o administrador), con capturas de las pantallas actuales.
+- [Reporte de pruebas](docs/pruebas/Reporte_de_pruebas_AlertaOax.pdf): pruebas funcionales, de seguridad, de usabilidad (SUS) y de vista móvil.
 - [Diseño en Figma](docs/diseno/figma/README.md): las pantallas del diseño final.
 - [Guía para colaborar](CONTRIBUTING.md): cómo trabajamos con Git y GitHub.
 - Para el equipo técnico: [cómo correrlo en tu computadora](backend/README.md), [pruebas con Postman](docs/postman/README.md) y [cómo publicar una nueva versión](deploy/README.md).
