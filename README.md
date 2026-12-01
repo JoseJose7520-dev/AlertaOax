@@ -57,7 +57,7 @@ Organizamos el proyecto con **Scrum**, en cinco etapas cortas (sprints): prepara
 
 Algunas ideas quedaron para una siguiente versión:
 - Consultar las guías y el plan familiar aunque no haya internet.
-- Mostrar los refugios oficiales de más regiones cuando Protección Civil los publique (por ahora están los de la Costa y Valles Centrales).
+- Agregar refugios de la Sierra Norte cuando una autoridad los publique (las otras 7 regiones ya tienen refugios oficiales en el mapa).
 - Respaldos automáticos de la información.
 
 ## ¿Con qué está hecho?
