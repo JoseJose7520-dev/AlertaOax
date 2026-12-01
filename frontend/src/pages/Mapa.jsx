@@ -39,7 +39,8 @@ function TarjetaAlbergue({ a, activo, masCercano, mostrarRegion, onElegir }) {
   const ocupado = sinCupo ? 0 : Math.round((1 - Math.max(a.libres, 0) / a.capacidad) * 100)
   return (
     <article
-      className={`tarjeta flex flex-col gap-3 border-l-4 p-4 transition ${e.borde} ${activo ? 'ring-2 ring-acento' : ''}`}
+      id={`albergue-${a.id}`}
+      className={`tarjeta flex scroll-mt-32 flex-col gap-3 border-l-4 p-4 transition ${e.borde} ${activo ? 'ring-2 ring-acento' : ''}`}
       aria-current={activo ? 'true' : undefined}
     >
       <button type="button" onClick={onElegir} className="flex items-start gap-3 text-left" aria-label={`Ver ${a.nombre} en el mapa`}>
@@ -186,6 +187,14 @@ export default function Mapa() {
     }
   }
 
+  // Al tocar una casita en el mapa: la selecciona y lleva su tarjeta a la vista en la lista
+  function elegirEnMapa(id) {
+    setSeleccion(id)
+    requestAnimationFrame(() => {
+      document.getElementById(`albergue-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
   // Al cambiar de región en el encabezado, se quita la selección anterior
   useEffect(() => { setSeleccion(null) }, [region])
 
@@ -229,7 +238,7 @@ export default function Mapa() {
             })}
             {verAlbergues && lista.map((a) => (
               <Marker key={a.id} position={[a.latitud, a.longitud]} icon={iconoAlbergue(elegido?.id === a.id)}
-                eventHandlers={{ click: () => setSeleccion(a.id) }} title={a.nombre} alt={`Albergue ${a.nombre}`} />
+                eventHandlers={{ click: () => elegirEnMapa(a.id) }} title={a.nombre} alt={`Albergue ${a.nombre}`} />
             ))}
             {ubicacion && (
               <CircleMarker center={[ubicacion.latitud, ubicacion.longitud]} radius={9}

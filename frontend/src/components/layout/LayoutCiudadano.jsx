@@ -70,7 +70,7 @@ export default function LayoutCiudadano() {
       </aside>
 
       <div className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-lg flex-col lg:max-w-5xl">
-        <header className="sticky top-8 z-10 flex items-center justify-between gap-3 border-b border-linea/70 bg-fondo/85 px-4 py-3 backdrop-blur-md sm:px-5 lg:border-0 lg:bg-transparent lg:px-8 lg:pt-6 lg:backdrop-blur-none">
+        <header className="sticky top-8 z-10 flex items-center justify-between gap-3 border-b border-linea/70 bg-fondo/85 px-4 py-3 backdrop-blur-md sm:px-5 lg:border-0 lg:px-8 lg:pt-6">
           <Link to="/" className="no-underline lg:hidden" aria-label="AlertaOax, inicio"><Logo tam={32} conTexto={false} className="min-[400px]:hidden" /><Logo tam={32} className="max-[399px]:hidden" /></Link>
           <p className="hidden text-subtitulo font-bold lg:block">Hola, {usuario?.nombre?.split(' ')[0]}</p>
           <div className="flex items-center gap-1.5">
