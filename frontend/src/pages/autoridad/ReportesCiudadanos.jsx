@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useApi } from '../../hooks/useApi.js'
+import { useAuth } from '../../context/AuthContext.jsx'
 import { api, descargarArchivo } from '../../services/api.js'
 import { ESTADOS_REPORTE, ICONO_TIPO, TIPOS_REPORTE, fechaCorta } from '../../utils/catalogos.js'
 import { enlaceRuta } from '../../utils/geo.js'
@@ -117,6 +118,7 @@ function Reporte({ reporte, alActualizar }) {
 }
 
 export default function ReportesCiudadanos() {
+  const { usuario } = useAuth()
   // ?estado=abiertos (desde el resumen del administrador) abre la lista ya filtrada
   const [params] = useSearchParams()
   const [filtro, setFiltro] = useState(() => (FILTROS.some((f) => f.valor === params.get('estado')) ? params.get('estado') : ''))
@@ -141,7 +143,7 @@ export default function ReportesCiudadanos() {
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <Encabezado rotulo="Panel de autoridad" titulo="Reportes ciudadanos" icono="reporte">
-        Incidentes que reportó la población de tu región. Deja una nota para que sepan qué se está haciendo.
+        Incidentes que reportó la población {usuario?.rol === 'administrador' ? 'de las 8 regiones' : 'de tu región'}. Deja una nota para que sepan qué se está haciendo.
       </Encabezado>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Filtros etiqueta="Filtrar por estado" valor={filtro} onCambio={(v) => { setFiltro(v); setExito('') }} opciones={FILTROS.map((f) => [f.valor, f.texto])} />
