@@ -34,19 +34,21 @@ AlertaOax es nuestro proyecto integrador de **Gestión de Proyectos de Software*
 
 ## Equipo 9
 
-| Integrante | Qué hizo |
+| Integrante | Rol |
 |---|---|
-| José José Osvaldo ([@JoseJose7520-dev](https://github.com/JoseJose7520-dev)) | Product Owner. Diseño y pantallas de la página, mapa, módulo de preparación, documentación y publicación en internet. |
-| Ortiz Bautista Josue Ahuitz ([@Mammal117](https://github.com/Mammal117)) | Scrum Master. Servidor y base de datos, alertas, correos, acceso con Google y pruebas automáticas. |
+| Ortiz Bautista Josue Ahuitz ([@Mammal117](https://github.com/Mammal117)) | Product Owner, Scrum Master y Developer. |
 
 Docente: Martínez Nieto Adelina.
 
+José José Osvaldo ([@JoseJose7520-dev](https://github.com/JoseJose7520-dev)) colaboró en la primera etapa del proyecto; el repositorio está en su cuenta.
+
 ## Cómo trabajamos
 
-Organizamos el proyecto con **Scrum**, en cinco etapas cortas (sprints): preparar el proyecto, construir la base, las alertas, el mapa y la preparación, y al final el panel de administración, el diseño final y la publicación. Repartimos las tareas en el tablero de GitHub, y cada cambio lo revisaba el otro integrante antes de agregarlo al proyecto. Además, cada vez que alguien propone un cambio, GitHub revisa automáticamente que todo siga funcionando (la insignia verde de arriba).
+Organizamos el proyecto con **Scrum**, en cinco etapas cortas (sprints): preparar el proyecto, construir la base, las alertas, el mapa y la preparación, y al final el panel de administración, el diseño final y la publicación. Las tareas se registran como issues en el tablero de GitHub Projects y cada cambio entra a `main` por medio de un pull request. Además, cada vez que se propone un cambio, GitHub revisa automáticamente que todo siga funcionando (la insignia verde de arriba).
 
 ## Documentación
 
+- [Documento integrador (reporte final)](docs/Documento_integrador_AlertaOax.pdf): planeación, requerimientos, diseño, arquitectura, base de datos, pruebas, despliegue y manual de usuario.
 - [Manual de usuario](docs/manual/Manual_de_Usuario_AlertaOax.pdf): cómo entrar y usar cada función según tu perfil (ciudadano, autoridad o administrador), con capturas de las pantallas actuales.
 - [Reporte de pruebas](docs/pruebas/Reporte_de_pruebas_AlertaOax.pdf): pruebas funcionales, de seguridad, de usabilidad (SUS) y de vista móvil.
 - [Diseño en Figma](docs/diseno/figma/README.md): las pantallas del diseño final.
@@ -58,7 +60,6 @@ Organizamos el proyecto con **Scrum**, en cinco etapas cortas (sprints): prepara
 Algunas ideas quedaron para una siguiente versión:
 - Consultar las guías y el plan familiar aunque no haya internet.
 - Agregar refugios de la Sierra Norte cuando una autoridad los publique (las otras 7 regiones ya tienen refugios oficiales en el mapa).
-- Respaldos automáticos de la información.
 
 ## ¿Con qué está hecho?
 

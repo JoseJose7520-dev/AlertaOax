@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
 );
 
 -- Datos extra de las cuentas con rol "autoridad".
--- Una autoridad no puede iniciar sesión hasta que el administrador la apruebe.
+-- Mientras el administrador no aprueba la solicitud, la cuenta conserva el rol de ciudadano.
 CREATE TABLE IF NOT EXISTS autoridades (
   usuario_id         INTEGER PRIMARY KEY REFERENCES usuarios (id) ON DELETE CASCADE,
   institucion        VARCHAR(160) NOT NULL,
