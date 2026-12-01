@@ -6,7 +6,7 @@
 
 En Oaxaca tiembla seguido y cada año llegan huracanes a la costa. Cuando pasa algo, la información oficial suele estar repartida entre redes sociales, radio y grupos de WhatsApp, y no siempre llega a tiempo ni es confiable. AlertaOax junta en un solo lugar lo que una familia necesita saber antes, durante y después de una emergencia.
 
-👉 **Pruébala aquí:** https://alertaoax.online
+**Pruébala aquí:** https://alertaoax.online
 
 > AlertaOax es un apoyo, no un sustituto de los servicios de emergencia. **Si tu vida corre peligro, llama primero al 911.**
 
