@@ -57,11 +57,15 @@ async function filtroAutoridad(req) {
   if (req.usuario.rol === 'autoridad') {
     const usuario = await buscarPorId(req.usuario.id)
     regionId = (await buscarRegionPorNombre(usuario?.region ?? ''))?.id ?? -1
+  } else if (req.query.todas !== '1') {
+    // Administrador: por defecto los de la región de su cuenta; con ?todas=1, los de las 8 regiones
+    const usuario = await buscarPorId(req.usuario.id)
+    if (usuario?.region) regionId = (await buscarRegionPorNombre(usuario.region))?.id ?? null
   }
   return { regionId, estado: estado || null }
 }
 
-/** GET /api/reports?estado=recibido|en_atencion|atendido|abiertos   (autoridad: los de su región; administrador: todos) */
+/** GET /api/reports?estado=recibido|en_atencion|atendido|abiertos&todas=1   (autoridad: su región; administrador: su región, o todas con todas=1) */
 export async function paraAutoridad(req, res) {
   const { regionId, estado } = await filtroAutoridad(req)
   res.json({ reportes: await listarParaAutoridad(regionId, estado) })

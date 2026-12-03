@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import BarraInferior, { SECCIONES_CIUDADANO } from '../BarraInferior.jsx'
@@ -8,7 +7,6 @@ import Logo from '../Logo.jsx'
 import { BotonAvisosPush } from '../AvisosPush.jsx'
 import Notificaciones from '../Notificaciones.jsx'
 import PieLegal from '../PieLegal.jsx'
-import SelectorRegion from '../SelectorRegion.jsx'
 
 const MENU_ESCRITORIO = [
   ...SECCIONES_CIUDADANO,
@@ -39,11 +37,11 @@ function AvisoSolicitud({ solicitud }) {
 
 export default function LayoutCiudadano() {
   const { usuario, cerrarSesion } = useAuth()
-  // Región que se consulta en Alertas y Mapa (por defecto, la de la cuenta). Se recuerda en la pestaña.
-  const [region, setRegion] = useState(() => {
-    try { return sessionStorage.getItem('alertaoax-region') || usuario?.region } catch { return usuario?.region }
-  })
-  const cambiarRegion = (r) => { setRegion(r); try { sessionStorage.setItem('alertaoax-region', r) } catch { /* sin almacenamiento */ } }
+  // El ciudadano solo ve la región de su cuenta (Alertas, Mapa, Prepárate, Reportes y avisos).
+  // Para ver otra, la cambia en «Mi perfil» y toda la app se actualiza con la nueva.
+  const region = usuario?.region
+  const cambiarRegion = () => {}
+  try { sessionStorage.removeItem('alertaoax-region') } catch { /* sin almacenamiento */ }
   return (
     <div className="min-h-[calc(100dvh-2rem)] lg:grid lg:grid-cols-[17rem_1fr]">
       <aside className="topografia sticky top-8 hidden h-[calc(100dvh-2rem)] flex-col gap-6 overflow-hidden border-r border-linea bg-superficie px-5 py-6 lg:flex">
@@ -75,7 +73,12 @@ export default function LayoutCiudadano() {
           <Link to="/" className="no-underline lg:hidden" aria-label="AlertaOax, inicio"><Logo tam={32} conTexto={false} className="min-[400px]:hidden" /><Logo tam={32} className="max-[399px]:hidden" /></Link>
           <p className="hidden text-subtitulo font-bold lg:block">Hola, {usuario?.nombre?.split(' ')[0]}</p>
           <div className="flex items-center gap-1.5">
-            <SelectorRegion valor={region} propia={usuario?.region} onCambio={cambiarRegion} />
+            {region && (
+              <Link to="/perfil" title="Tu región. Cámbiala en Mi perfil." aria-label={`Tu región: ${region}. Cámbiala en Mi perfil`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-linea bg-superficie px-3 text-nota font-bold text-tinta no-underline max-[459px]:hidden">
+                <Icono nombre="ubicacion" tam={18} peso="fill" className="text-acento dark:text-acento-fuerte" /> {region}
+              </Link>
+            )}
             <div className="max-[399px]:hidden"><BotonAvisosPush /></div>
             <Notificaciones />
             <BotonTema />

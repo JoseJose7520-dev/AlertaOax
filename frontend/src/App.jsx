@@ -29,6 +29,7 @@ import BienvenidaApp from './components/BienvenidaApp.jsx'
 const MENU_AUTORIDAD = [
   { a: '/autoridad', texto: 'Publicar alerta', corto: 'Publicar', icono: 'megafono', exacta: true },
   { a: '/autoridad/alertas', texto: 'Alertas publicadas', corto: 'Alertas', icono: 'lista' },
+  { a: '/autoridad/mapa', texto: 'Mapa de alertas', corto: 'Mapa', icono: 'mapa' },
   { a: '/autoridad/reportes', texto: 'Reportes ciudadanos', corto: 'Reportes', icono: 'reporte' },
 ]
 const MENU_ADMIN = [
@@ -38,6 +39,7 @@ const MENU_ADMIN = [
   { a: '/admin/seguridad', texto: 'Seguridad', icono: 'candado' },
   { a: '/autoridad', texto: 'Publicar alerta', corto: 'Publicar', icono: 'megafono' },
   { a: '/autoridad/alertas', texto: 'Alertas publicadas', corto: 'Alertas', icono: 'lista' },
+  { a: '/autoridad/mapa', texto: 'Mapa de alertas', corto: 'Mapa', icono: 'mapa' },
   { a: '/autoridad/reportes', texto: 'Reportes ciudadanos', corto: 'Reportes', icono: 'reporte' },
 ]
 
@@ -85,6 +87,7 @@ export default function App() {
           <Route index element={<PublicarAlerta />} />
           <Route path="alertas" element={<MisAlertas />} />
           <Route path="reportes" element={<ReportesCiudadanos />} />
+          <Route path="mapa" element={<Mapa />} />
           <Route path="perfil" element={<Perfil />} />
         </Route>
       </Route>

@@ -23,7 +23,12 @@ export async function buscarReporte(id) {
 }
 
 export async function listarDeUsuario(usuarioId) {
-  const { rows } = await consulta(`${SELECT_REPORTE} WHERE rp.usuario_id = $1 ORDER BY rp.creado_en DESC LIMIT 50`, [usuarioId])
+  // Solo los de la región actual de la cuenta: al cambiar de región se ve la información de la nueva
+  const { rows } = await consulta(
+    `${SELECT_REPORTE} WHERE rp.usuario_id = $1 AND rp.region_id = (SELECT region_id FROM usuarios WHERE id = $1)
+     ORDER BY rp.creado_en DESC LIMIT 50`,
+    [usuarioId],
+  )
   return rows
 }
 

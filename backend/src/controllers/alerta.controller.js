@@ -4,9 +4,10 @@ import { env } from '../config/env.js'
 import ErrorHttp from '../utils/ErrorHttp.js'
 import { buscarPorId } from '../models/usuario.model.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
-import { regionDeMunicipio } from '../utils/municipios.js'
+import { CENTRO_REGION, COORDENADAS, REGIONES_VECINAS, regionDeMunicipio } from '../utils/municipios.js'
+import { radiosAlerta } from '../utils/zonasAlerta.js'
 import {
-  autorDeAlerta, buscarAlerta, correosParaAviso, eliminarAlerta, finalizarAlerta, listarActivas, listarParaPanel, listarPorAutor, publicarAlerta,
+  autorDeAlerta, buscarAlerta, correosParaAviso, eliminarAlerta, finalizarAlerta, listarActivas, listarActivasDeRegiones, listarParaPanel, listarPorAutor, publicarAlerta,
 } from '../models/alerta.model.js'
 
 export const TIPOS = ['sismo', 'huracan', 'inundacion', 'deslizamiento', 'otro']
@@ -148,4 +149,31 @@ export async function eliminar(req, res) {
   if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
   if (!(await eliminarAlerta(id))) throw new ErrorHttp(404, 'La alerta no existe.')
   res.json({ mensaje: `Alerta #${id} eliminada.` })
+}
+
+/**
+ * GET /api/alerts/mapa   Alertas vigentes con su zona de afectación para dibujarlas en el mapa.
+ * - Ciudadano: las de la región de su cuenta.
+ * - Autoridad: las de su región y de las regiones vecinas.
+ * - Administrador: las de todo Oaxaca.
+ * Cada alerta trae el epicentro (cabecera del municipio) y los radios rojo / naranja / zona afectada en km.
+ */
+export async function mapa(req, res) {
+  const usuario = await buscarPorId(req.usuario.id)
+  let regiones = null
+  if (req.usuario.rol === 'ciudadano') regiones = usuario?.region ? [usuario.region] : []
+  else if (req.usuario.rol === 'autoridad') regiones = usuario?.region ? [usuario.region, ...(REGIONES_VECINAS[usuario.region] ?? [])] : []
+  const alertas = await listarActivasDeRegiones(regiones)
+  res.json({
+    regiones: regiones ?? 'todas',
+    alertas: alertas.map((a) => {
+      const exacto = a.municipio && COORDENADAS[a.municipio]
+      const punto = exacto || CENTRO_REGION[a.region] || null
+      return {
+        ...a,
+        epicentro: punto ? { latitud: punto[0], longitud: punto[1], aproximado: !exacto } : null,
+        radios: radiosAlerta(a.tipo, a.nivel),
+      }
+    }),
+  })
 }

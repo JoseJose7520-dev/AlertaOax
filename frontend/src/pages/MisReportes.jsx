@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useApi } from '../hooks/useApi.js'
+import { useRegionActiva } from '../hooks/useRegionActiva.js'
 import { ESTADOS_REPORTE, ICONO_TIPO, TIPOS_REPORTE, fechaCorta } from '../utils/catalogos.js'
 import Aviso from '../components/Aviso.jsx'
 import Cargando from '../components/Cargando.jsx'
@@ -7,13 +8,15 @@ import Icono from '../components/Icono.jsx'
 import SeguimientoReporte from '../components/SeguimientoReporte.jsx'
 
 export default function MisReportes() {
-  const { datos, cargando, error } = useApi('/reports/mine')
+  // Solo los reportes de la región actual de la cuenta (se recarga al cambiarla en «Mi perfil»)
+  const { region } = useRegionActiva()
+  const { datos, cargando, error } = useApi(`/reports/mine?region=${encodeURIComponent(region ?? '')}`)
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="rotulo text-tenue">Seguimiento</p>
+          <p className="rotulo text-tenue">Seguimiento · {region}</p>
           <h1 className="text-titular font-bold">Mis reportes</h1>
         </div>
         <Link to="/reportar" className="btn-secundario"><Icono nombre="mas" tam={20} /> Nuevo reporte</Link>
@@ -23,7 +26,7 @@ export default function MisReportes() {
       <Aviso tipo="error">{error}</Aviso>
       {datos?.reportes.length === 0 && (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-tenue">Todavía no has enviado reportes.</p>
+          <p className="text-tenue">Todavía no has enviado reportes en {region}.</p>
           <Link to="/reportar" className="btn-principal">Hacer un reporte</Link>
         </div>
       )}

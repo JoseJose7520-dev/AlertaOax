@@ -121,7 +121,7 @@ const aFormulario = (p) => p
 const normalizar = (s) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const MAX_OPCIONES = 60
 
-/** Buscador de albergues: al abrirlo muestra la lista (primero los de tu región) y filtra mientras escribes. */
+/** Buscador de albergues de la región de la cuenta: al abrirlo muestra la lista y filtra mientras escribes. */
 function BuscadorAlbergue({ albergues, region, valor, onCambio }) {
   const id = useId()
   const [texto, setTexto] = useState('')
@@ -166,7 +166,7 @@ function BuscadorAlbergue({ albergues, region, valor, onCambio }) {
           aria-autocomplete="list"
           autoComplete="off"
           className="campo w-full pr-10 font-normal"
-          placeholder={albergues.length ? 'Escribe para buscar o elige de la lista' : 'Cargando albergues…'}
+          placeholder={albergues.length ? `Escribe para buscar o elige un albergue de ${region ?? 'tu región'}` : `Aún no hay albergues registrados en ${region ?? 'tu región'}`}
           value={abierto ? texto : (elegido?.nombre ?? '')}
           onFocus={() => { setAbierto(true); setActivo(0) }}
           onClick={() => setAbierto(true)}
@@ -428,8 +428,9 @@ function PlanesFamiliares({ albergues }) {
 export default function Preparate() {
   const [pestana, setPestana] = useState('mochila')
   const planApi = useApi('/plan')
-  // Todos los albergues de Oaxaca: el buscador pone primero los de la región activa
-  const alberguesApi = useApi('/shelters?region=todas')
+  // Albergues de los municipios de la región de la cuenta (cambia sola si la persona cambia de región)
+  const { region } = useRegionActiva()
+  const alberguesApi = useApi(`/shelters?region=${encodeURIComponent(region ?? 'todas')}`)
   // null = todavía no hay cambios locales; se usa lo que viene del servidor
   const [mochilaLocal, setMochila] = useState(null)
   const [guardandoMochila, setGuardandoMochila] = useState(false)

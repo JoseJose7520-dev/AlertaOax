@@ -100,7 +100,7 @@ export default function Resumen() {
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
         <Cifra etiqueta="Alertas activas" valor={m.alertas_activas} icono="sirena" color="bg-riesgo-critico-fondo text-riesgo-critico-texto" a="/autoridad/alertas?ambito=todas&filtro=vigentes" />
         <Cifra etiqueta="Ciudadanos registrados" valor={m.ciudadanos} icono="comunidad" color="bg-acento-claro text-acento dark:text-acento-fuerte" a="/admin/usuarios?rol=ciudadano" />
-        <Cifra etiqueta="Reportes abiertos" valor={m.reportes_abiertos} icono="reporte" color="bg-riesgo-alto-fondo text-riesgo-alto-texto" a="/autoridad/reportes?estado=abiertos" />
+        <Cifra etiqueta="Reportes abiertos" valor={m.reportes_abiertos} icono="reporte" color="bg-riesgo-alto-fondo text-riesgo-alto-texto" a="/autoridad/reportes?estado=abiertos&todas=1" />
         <Cifra etiqueta="Notificaciones enviadas" valor={m.notificaciones_enviadas} icono="campana" color="bg-cyan-500/15 text-cian" a="/autoridad/alertas?ambito=todas&filtro=todas" />
         <Cifra etiqueta="Autoridades por validar" valor={m.autoridades_pendientes} icono="escudo" color="bg-riesgo-medio-fondo text-riesgo-medio-texto" destacada a="/admin/autoridades" />
       </div>
@@ -112,7 +112,7 @@ export default function Resumen() {
           nombre: f.region, total: f.total, a: `/autoridad/alertas?ambito=todas&filtro=todas&region=${encodeURIComponent(f.region)}`,
         }))} />
         <Barras titulo="Reportes por estado" icono="reporte" filas={m.reportes_por_estado.map((f) => ({
-          nombre: ESTADOS_REPORTE[f.estado]?.nombre ?? f.estado, total: f.total, color: COLOR_ESTADO[f.estado], a: `/autoridad/reportes?estado=${f.estado}`,
+          nombre: ESTADOS_REPORTE[f.estado]?.nombre ?? f.estado, total: f.total, color: COLOR_ESTADO[f.estado], a: `/autoridad/reportes?estado=${f.estado}&todas=1`,
         }))} />
       </div>
       <SolicitudesPendientes onCambio={recargar} />

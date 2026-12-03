@@ -1,14 +1,15 @@
 import { consulta } from '../config/db.js'
 
-/** Notificaciones del usuario (las más recientes primero), con los datos básicos de la alerta. */
+/** Notificaciones del usuario de su región actual (si cambia de región, se ven las de la nueva), las más recientes primero. */
 export async function listarDeUsuario(usuarioId) {
   const { rows } = await consulta(
     `SELECT n.id, n.leida, n.creada_en,
-            a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.vigente_hasta,
+            a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.municipio, a.vigente_hasta,
             (a.vigente_hasta > NOW()) AS vigente
      FROM notificaciones n
-     JOIN alertas a ON a.id = n.alerta_id
-     WHERE n.usuario_id = $1
+     JOIN alertas a  ON a.id = n.alerta_id
+     JOIN usuarios u ON u.id = n.usuario_id
+     WHERE n.usuario_id = $1 AND a.region_id = u.region_id  -- solo las de la región actual de la cuenta
      ORDER BY n.creada_en DESC
      LIMIT 50`,
     [usuarioId],
@@ -18,7 +19,9 @@ export async function listarDeUsuario(usuarioId) {
 
 export async function contarNoLeidas(usuarioId) {
   const { rows } = await consulta(
-    'SELECT COUNT(*)::int AS total FROM notificaciones WHERE usuario_id = $1 AND leida = FALSE',
+    `SELECT COUNT(*)::int AS total
+     FROM notificaciones n JOIN alertas a ON a.id = n.alerta_id JOIN usuarios u ON u.id = n.usuario_id
+     WHERE n.usuario_id = $1 AND n.leida = FALSE AND a.region_id = u.region_id`,
     [usuarioId],
   )
   return rows[0].total

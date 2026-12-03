@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { useAuth } from '../context/AuthContext.jsx'
 import { useRegionActiva } from '../hooks/useRegionActiva.js'
 import { useApi } from '../hooks/useApi.js'
-import { NIVELES, ORDEN_NIVELES } from '../utils/catalogos.js'
+import { NIVELES, ORDEN_NIVELES, TIPOS_ALERTA, fechaCorta } from '../utils/catalogos.js'
 import { CENTRO_OAXACA, CENTRO_REGION, distanciaKm, enlaceRuta, obtenerUbicacion, textoDistancia } from '../utils/geo.js'
 import Aviso from '../components/Aviso.jsx'
 import Cargando from '../components/Cargando.jsx'
 import Icono from '../components/Icono.jsx'
+import InsigniaNivel from '../components/InsigniaNivel.jsx'
 
 // Ícono de albergue (casita) con el color de la marca; resaltado cuando está seleccionado.
 const iconoAlbergue = (activo) =>
@@ -150,6 +152,67 @@ function ResumenRiesgo({ titulo, r }) {
   )
 }
 
+// ---------- Zona de afectación de las alertas activas ----------
+// Anillos alrededor del epicentro (cabecera del municipio): rojo = peligro mayor, naranja = moderado,
+// verde = menor; el borde blanco marca toda la zona afectada. Los radios (km) los calcula el servidor.
+const ANILLOS_ALERTA = [
+  { clave: 'zonaAfectada', nombre: 'verde (peligro menor)', color: '#16A34A', borde: '#FFFFFF', relleno: 0.14, grosor: 3 },
+  { clave: 'naranja', nombre: 'naranja (peligro moderado)', color: '#EA580C', borde: '#EA580C', relleno: 0.22, grosor: 2 },
+  { clave: 'rojo', nombre: 'roja (peligro mayor)', color: '#DC2626', borde: '#DC2626', relleno: 0.32, grosor: 2 },
+]
+
+const iconoEpicentro = (activo) =>
+  L.divIcon({
+    className: '',
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+    html: `<span style="display:flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:999px;border:3px solid #fff;background:#DC2626;color:#fff;box-shadow:0 0 0 ${activo ? 8 : 4}px rgba(220,38,38,.35),0 4px 12px rgba(0,0,0,.4);font:700 18px/1 system-ui">!</span>`,
+  })
+
+/** En qué anillo de alguna alerta cae un punto (el más peligroso), con la distancia al epicentro. */
+function zonaDeAlertaEn(punto, alertas) {
+  let mejor = null
+  for (const a of alertas) {
+    const km = distanciaKm(punto, a.epicentro)
+    const anillo = km <= a.radios.rojo ? 0 : km <= a.radios.naranja ? 1 : km <= a.radios.zonaAfectada ? 2 : -1
+    if (anillo === -1) continue
+    if (!mejor || anillo < mejor.anillo) mejor = { alerta: a, km, anillo }
+  }
+  return mejor
+}
+const NOMBRE_ANILLO = ['roja (peligro mayor)', 'naranja (peligro moderado)', 'verde (peligro menor)']
+
+/** Encuadre del mapa para ver toda la zona afectada de una alerta. */
+function limitesDeAlerta(a) {
+  const r = a.radios.zonaAfectada
+  const dLat = r / 111
+  const dLon = r / (111 * Math.cos((a.epicentro.latitud * Math.PI) / 180))
+  return [[a.epicentro.latitud - dLat, a.epicentro.longitud - dLon], [a.epicentro.latitud + dLat, a.epicentro.longitud + dLon]]
+}
+
+/** Tarjeta de una alerta activa en el mapa: nivel, lugar, vigencia y radios de su zona. */
+function TarjetaAlertaMapa({ a, activa, onVer, enlace }) {
+  return (
+    <article id={`alerta-mapa-${a.id}`} className={`tarjeta flex scroll-mt-32 flex-col gap-2 border-l-4 border-l-riesgo-critico p-4 ${activa ? 'ring-2 ring-riesgo-critico' : ''}`}>
+      <span className="flex flex-wrap items-center gap-2"><InsigniaNivel nivel={a.nivel} /><span className="text-nota text-tenue">{TIPOS_ALERTA[a.tipo] ?? a.tipo}</span></span>
+      <h3 className="text-subtitulo font-bold leading-snug">{a.titulo}</h3>
+      <p className="text-nota text-tinta-suave">
+        <Icono nombre="ubicacion" tam={15} className="inline align-[-2px]" /> {a.municipio ? `${a.municipio}, ` : ''}{a.region} · vigente hasta {fechaCorta(a.vigente_hasta)}
+      </p>
+      <ul className="flex flex-wrap gap-1.5 text-mini font-bold">
+        <li className="rounded-full px-2 py-0.5 text-white" style={{ background: '#DC2626' }}>Roja: hasta {a.radios.rojo} km</li>
+        <li className="rounded-full px-2 py-0.5 text-white" style={{ background: '#EA580C' }}>Naranja: hasta {a.radios.naranja} km</li>
+        <li className="rounded-full px-2 py-0.5 text-white" style={{ background: '#16A34A' }}>Zona afectada: {a.radios.zonaAfectada} km</li>
+      </ul>
+      {a.epicentro?.aproximado && <p className="text-mini text-tenue">Alerta sin municipio: se ubica en el centro de la región.</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={onVer} className="btn-neutro min-h-10 text-nota"><Icono nombre="mira" tam={18} /> Ver zona en el mapa</button>
+        {enlace && <Link to={enlace} className="btn-neutro min-h-10 text-nota">Ver indicaciones</Link>}
+      </div>
+    </article>
+  )
+}
+
 /** Leyenda fija: el nivel de cada zona se explica con texto, no solo con color. */
 function Leyenda() {
   return (
@@ -167,6 +230,10 @@ function Leyenda() {
       <li className="flex items-center gap-1.5">
         <span className="flex size-4.5 items-center justify-center rounded bg-acento text-white" aria-hidden="true"><Icono nombre="casa" tam={12} peso="fill" /></span>
         Albergue
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span className="flex size-4 items-center justify-center rounded-full border-2 border-white bg-riesgo-critico text-[9px] font-bold text-white" aria-hidden="true">!</span>
+        Epicentro de alerta: zona roja, naranja y verde; el borde blanco es toda la zona afectada
       </li>
       <li className="basis-full text-tenue">
         Cada zona baja un nivel de riesgo cada vez que te alejas un radio más (hasta 3 radios). Toca cualquier punto del mapa para medir los kilómetros a la zona más cercana.
@@ -190,10 +257,15 @@ function Chip({ activo, onClick, icono, children }) {
 
 export default function Mapa() {
   const { region } = useRegionActiva()
+  const { usuario } = useAuth()
+  const rol = usuario?.rol ?? 'ciudadano'
   // /mapa?cerca=1 (desde "Ir al albergue más cercano"): pide la ubicación de inmediato
   const [params] = useSearchParams()
   const cerca = params.get('cerca') === '1'
-  const [todoOaxaca, setTodoOaxaca] = useState(false)
+  // Ciudadano: solo su región. Autoridad: su región y las vecinas (alertas). Administrador: todo Oaxaca.
+  const todoOaxaca = rol === 'administrador'
+  const [verAlertas, setVerAlertas] = useState(true)
+  const [alertaSel, setAlertaSel] = useState(null)
   const [verZonas, setVerZonas] = useState(true)
   const [verAlbergues, setVerAlbergues] = useState(true)
   const [ubicacion, setUbicacion] = useState(null)
@@ -204,6 +276,11 @@ export default function Mapa() {
   const filtro = todoOaxaca ? 'todas' : encodeURIComponent(region ?? 'todas')
   const albergues = useApi(`/shelters?region=${filtro}`)
   const zonas = useApi(`/risk-zones?region=${filtro}`)
+  // Alertas vigentes con su epicentro y radios; se actualiza cada minuto
+  const alertasApi = useApi(`/alerts/mapa?region=${encodeURIComponent(region ?? '')}`, { intervalo: 60000 })
+  const listaAlertas = (alertasApi.datos?.alertas ?? []).filter((a) => a.epicentro)
+  const alertaElegida = listaAlertas.find((a) => a.id === alertaSel) ?? null
+  const ambitoAlertas = rol === 'administrador' ? 'todo Oaxaca' : rol === 'autoridad' ? `${region} y regiones vecinas` : region
 
   // Albergues ordenados por cercanía si conocemos la ubicación
   const lista = useMemo(() => {
@@ -218,24 +295,34 @@ export default function Mapa() {
 
   const vista = useMemo(() => {
     // Con ubicación: encuadra a la persona y al albergue más cercano
-    if (ubicacion && lista[0]) {
+    if (ubicacion && lista[0] && !alertaElegida) {
       return { limites: [[ubicacion.latitud, ubicacion.longitud], [lista[0].latitud, lista[0].longitud]] }
     }
+    if (alertaElegida) return { limites: limitesDeAlerta(alertaElegida) }
     if (ubicacion) return { centro: [ubicacion.latitud, ubicacion.longitud], zoom: 13 }
     if (seleccion && elegido) return { centro: [elegido.latitud, elegido.longitud], zoom: 14 }
     if (todoOaxaca) return { centro: CENTRO_OAXACA, zoom: 7 }
-    return { centro: CENTRO_REGION[region] ?? CENTRO_OAXACA, zoom: 9 }
-  }, [ubicacion, lista, todoOaxaca, region, seleccion, elegido])
+    return { centro: CENTRO_REGION[region] ?? CENTRO_OAXACA, zoom: rol === 'autoridad' ? 8 : 9 }
+  }, [ubicacion, lista, todoOaxaca, region, seleccion, elegido, alertaElegida, rol])
 
   const listaZonas = zonas.datos?.zonas ?? []
-  const medido = punto && listaZonas.length ? riesgoEnPunto(punto, listaZonas) : null
+  const medido = punto ? riesgoEnPunto(punto, listaZonas) : null
   const riesgoTuyo = ubicacion && listaZonas.length ? riesgoEnPunto(ubicacion, listaZonas) : null
+  const alertaEnPunto = punto ? zonaDeAlertaEn(punto, listaAlertas) : null
+  const alertaTuya = ubicacion ? zonaDeAlertaEn(ubicacion, listaAlertas) : null
+
+  function verAlerta(id) {
+    setAlertaSel(id)
+    setSeleccion(null)
+    requestAnimationFrame(() => document.getElementById(`alerta-mapa-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
 
   async function usarMiUbicacion() {
     setErrorUbicacion('')
     try {
       setUbicacion(await obtenerUbicacion())
       setSeleccion(null)
+      setAlertaSel(null)
     } catch (err) {
       setErrorUbicacion(err.message)
     }
@@ -244,13 +331,14 @@ export default function Mapa() {
   // Al tocar una casita en el mapa: la selecciona y lleva su tarjeta a la vista en la lista
   function elegirEnMapa(id) {
     setSeleccion(id)
+    setAlertaSel(null)
     requestAnimationFrame(() => {
       document.getElementById(`albergue-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     })
   }
 
   // Al cambiar de región en el encabezado, se quita la selección anterior
-  useEffect(() => { setSeleccion(null); setPunto(null) }, [region])
+  useEffect(() => { setSeleccion(null); setPunto(null); setAlertaSel(null) }, [region])
 
   useEffect(() => {
     if (cerca) usarMiUbicacion()
@@ -261,13 +349,13 @@ export default function Mapa() {
     <div className="flex flex-col gap-3">
       <div>
         <p className="rotulo text-tenue">Mapa de {todoOaxaca ? 'Oaxaca' : region}</p>
-        <h1 className="text-titular font-bold">Mapa de riesgos y albergues</h1>
+        <h1 className="text-titular font-bold">Mapa de alertas, riesgos y albergues</h1>
       </div>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        <Chip activo={verAlertas} onClick={() => setVerAlertas((v) => !v)} icono="sirena">Alertas activas ({listaAlertas.length})</Chip>
         <Chip activo={verZonas} onClick={() => setVerZonas((v) => !v)} icono="alerta">Zonas de riesgo</Chip>
         <Chip activo={verAlbergues} onClick={() => setVerAlbergues((v) => !v)} icono="casa">Albergues</Chip>
-        <Chip activo={todoOaxaca} onClick={() => { setTodoOaxaca((v) => !v); setSeleccion(null) }} icono="mapa">Todo Oaxaca</Chip>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
@@ -279,6 +367,16 @@ export default function Mapa() {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
+            {verAlertas && listaAlertas.flatMap((a) => ANILLOS_ALERTA.map((an) => (
+              <Circle key={`al-${a.id}-${an.clave}`} center={[a.epicentro.latitud, a.epicentro.longitud]} radius={a.radios[an.clave] * 1000} interactive={false}
+                pathOptions={{ color: an.borde, fillColor: an.color, fillOpacity: an.relleno, weight: an.grosor, opacity: 0.95 }} />
+            )))}
+            {verAlertas && listaAlertas.map((a) => (
+              <Marker key={`ep-${a.id}`} position={[a.epicentro.latitud, a.epicentro.longitud]} icon={iconoEpicentro(alertaSel === a.id)}
+                eventHandlers={{ click: () => verAlerta(a.id) }} title={a.titulo} alt={`Alerta ${a.titulo}`}>
+                <Tooltip direction="top" offset={[0, -16]}>{a.titulo} · {a.municipio ?? a.region}</Tooltip>
+              </Marker>
+            ))}
             {verZonas && listaZonas.flatMap((z) => (
               // Del anillo más grande al más chico, para que el del centro quede encima
               [...ANILLOS].reverse().map((m) => {
@@ -289,17 +387,21 @@ export default function Mapa() {
                 )
               })
             ))}
-            {verZonas && <MedirAlTocar onPunto={setPunto} />}
-            {verZonas && medido && (
+            <MedirAlTocar onPunto={setPunto} />
+            {medido && (
               <>
-                {medido.cercana && (
+                {alertaEnPunto && (
+                  <Polyline positions={[[punto.latitud, punto.longitud], [alertaEnPunto.alerta.epicentro.latitud, alertaEnPunto.alerta.epicentro.longitud]]}
+                    pathOptions={{ color: '#DC2626', weight: 2, dashArray: '4 6' }} interactive={false} />
+                )}
+                {!alertaEnPunto && medido.cercana && (
                   <Polyline positions={[[punto.latitud, punto.longitud], [medido.cercana.zona.latitud, medido.cercana.zona.longitud]]}
                     pathOptions={{ color: '#0F172A', weight: 2, dashArray: '4 6' }} interactive={false} />
                 )}
                 <CircleMarker center={[punto.latitud, punto.longitud]} radius={7}
                   pathOptions={{ color: '#fff', weight: 3, fillColor: infoNivel(medido.nivel).hex, fillOpacity: 1 }}>
                   <Tooltip permanent direction="top" offset={[0, -6]}>
-                    {infoNivel(medido.nivel).nombre}{medido.cercana ? ` · ${textoDistancia(medido.cercana.km)}` : ''}
+                    {alertaEnPunto ? `Zona ${NOMBRE_ANILLO[alertaEnPunto.anillo].split(' ')[0]} · ${textoDistancia(alertaEnPunto.km)} del epicentro` : `${infoNivel(medido.nivel).nombre}${medido.cercana ? ` · ${textoDistancia(medido.cercana.km)}` : ''}`}
                   </Tooltip>
                 </CircleMarker>
               </>
@@ -319,17 +421,43 @@ export default function Mapa() {
             <Icono nombre="navegar" tam={20} peso="fill" /> Mi ubicación
           </button>
         </div>
-          {verZonas && (riesgoTuyo || medido) && (
+          {(riesgoTuyo || medido || alertaTuya) && (
             <div className="tarjeta flex flex-col gap-2 p-4 text-nota" role="status">
+              {alertaTuya && (
+                <p className="font-bold text-riesgo-critico-texto">
+                  Tu ubicación está en la zona {NOMBRE_ANILLO[alertaTuya.anillo]} de «{alertaTuya.alerta.titulo}», a {textoDistancia(alertaTuya.km)} del epicentro.
+                </p>
+              )}
               {riesgoTuyo && <ResumenRiesgo titulo="En tu ubicación" r={riesgoTuyo} />}
-              {medido && <ResumenRiesgo titulo="En el punto que tocaste" r={medido} />}
+              {medido && alertaEnPunto && (
+                <p className="font-bold text-riesgo-critico-texto">
+                  El punto que tocaste está en la zona {NOMBRE_ANILLO[alertaEnPunto.anillo]} de «{alertaEnPunto.alerta.titulo}», a {textoDistancia(alertaEnPunto.km)} del epicentro.
+                </p>
+              )}
+              {medido && listaZonas.length > 0 && <ResumenRiesgo titulo="En el punto que tocaste" r={medido} />}
+              {medido && !alertaEnPunto && !listaZonas.length && <p>El punto que tocaste está fuera de las zonas de alerta.</p>}
               {medido && <button type="button" onClick={() => setPunto(null)} className="self-start font-bold text-acento dark:text-acento-fuerte">Quitar medición</button>}
             </div>
           )}
-          {verZonas && <Leyenda />}
+          {(verZonas || verAlertas) && <Leyenda />}
           <Aviso tipo="error">{errorUbicacion}</Aviso>
         </div>
 
+        <div className="flex flex-col gap-4">
+        {verAlertas && (
+          <section className="flex flex-col gap-2.5" aria-label="Alertas activas">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-subtitulo font-bold">Alertas activas</h2>
+              <span className="rotulo text-right text-tenue">{ambitoAlertas}</span>
+            </div>
+            <Aviso tipo="error">{alertasApi.error}</Aviso>
+            {alertasApi.datos && listaAlertas.length === 0 && <p className="tarjeta p-4 text-tenue">No hay alertas activas en {ambitoAlertas}.</p>}
+            {listaAlertas.map((a) => (
+              <TarjetaAlertaMapa key={a.id} a={a} activa={alertaSel === a.id} onVer={() => verAlerta(a.id)}
+                enlace={rol === 'ciudadano' ? `/alertas/${a.id}` : null} />
+            ))}
+          </section>
+        )}
         <section className="flex flex-col gap-2.5" aria-label="Albergues">
           <div className="flex items-baseline justify-between">
             <h2 className="text-subtitulo font-bold">{ubicacion ? 'Albergues por cercanía' : 'Albergues'}</h2>
@@ -357,6 +485,7 @@ export default function Mapa() {
             <p className="tarjeta p-4 text-tenue">No hay albergues registrados {todoOaxaca ? 'en Oaxaca' : `en ${region}`} todavía.</p>
           )}
         </section>
+        </div>
       </div>
     </div>
   )
