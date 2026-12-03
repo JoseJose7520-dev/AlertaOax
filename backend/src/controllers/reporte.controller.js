@@ -4,6 +4,9 @@ import { buscarPorId } from '../models/usuario.model.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
 import { actualizarEstado, buscarReporte, crearReporte, eliminarReporte, listarDeUsuario, listarParaAutoridad, listarParaExportar } from '../models/reporte.model.js'
 import { generarCsv } from '../utils/csv.js'
+import { municipioMasCercano } from '../utils/municipios.js'
+import { avisarReporte } from '../models/notificacion.model.js'
+import { avisarReportePorPush } from '../utils/avisosPush.js'
 
 export const TIPOS_REPORTE = ['inundacion', 'deslave', 'arbol', 'cable', 'vivienda', 'otro']
 export const ESTADOS = ['recibido', 'en_atencion', 'atendido']
@@ -39,8 +42,18 @@ export async function crear(req, res) {
   const region = usuario?.region ? await buscarRegionPorNombre(usuario.region) : null
   if (!region) throw new ErrorHttp(400, 'Tu cuenta no tiene una región asignada.')
 
-  const reporte = await crearReporte({ usuarioId: req.usuario.id, regionId: region.id, tipo, descripcion, latitud, longitud, referencia })
-  res.status(201).json({ reporte, mensaje: 'Reporte enviado. Estado: recibido.' })
+  const municipio = municipioMasCercano(region.nombre, latitud, longitud)
+  const reporte = await crearReporte({ usuarioId: req.usuario.id, regionId: region.id, municipio, tipo, descripcion, latitud, longitud, referencia })
+
+  // Aviso a quien lo atiende (autoridades de la región y administrador), en la campana del panel y por push
+  const avisados = await avisarReporte(reporte.id, region.id).catch((err) => {
+    console.error(`[aviso] No se pudo avisar del reporte ${reporte.id}:`, err.message)
+    return []
+  })
+  avisarReportePorPush(reporte, avisados)
+    .catch((err) => console.error(`[push] No se pudo avisar del reporte ${reporte.id}:`, err.message))
+
+  res.status(201).json({ reporte, mensaje: 'Reporte enviado. Estado: recibido. Ya avisamos a Protección Civil de tu región.' })
 }
 
 /** GET /api/reports/mine   (ciudadano) */
@@ -84,9 +97,9 @@ export async function exportarCsv(req, res) {
   const { regionId, estado } = await filtroAutoridad(req)
   const reportes = await listarParaExportar(regionId, estado)
   const csv = generarCsv(
-    ['Folio', 'Tipo', 'Descripción', 'Referencia', 'Latitud', 'Longitud', 'Región', 'Estado', 'Nota de la autoridad', 'Recibido', 'Última actualización'],
+    ['Folio', 'Tipo', 'Descripción', 'Referencia', 'Latitud', 'Longitud', 'Municipio', 'Región', 'Estado', 'Nota de la autoridad', 'Recibido', 'Última actualización'],
     reportes.map((r) => [
-      r.id, NOMBRE_TIPO[r.tipo] ?? r.tipo, r.descripcion, r.referencia, r.latitud, r.longitud, r.region,
+      r.id, NOMBRE_TIPO[r.tipo] ?? r.tipo, r.descripcion, r.referencia, r.latitud, r.longitud, r.municipio, r.region,
       NOMBRE_ESTADO[r.estado] ?? r.estado, r.nota_autoridad, fechaMx(r.creado_en), fechaMx(r.actualizado_en),
     ]),
   )

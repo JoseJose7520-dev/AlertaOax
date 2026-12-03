@@ -2,7 +2,8 @@ import { Router } from 'express'
 import ErrorHttp from '../utils/ErrorHttp.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { verificarToken } from '../middlewares/verificarToken.js'
-import { contarNoLeidas, listarDeUsuario, marcarLeida, marcarTodasLeidas } from '../models/notificacion.model.js'
+import { contarNoLeidas, contarNoLeidasPanel, listarDePanel, listarDeUsuario, marcarLeida, marcarTodasLeidas } from '../models/notificacion.model.js'
+import { verificarRol } from '../middlewares/verificarRol.js'
 import { borrarSuscripcion, guardarSuscripcion } from '../models/push.model.js'
 import { clavesVapid } from '../utils/webpush.js'
 
@@ -15,6 +16,13 @@ router.get('/', asyncHandler(async (req, res) => {
     listarDeUsuario(req.usuario.id),
     contarNoLeidas(req.usuario.id),
   ])
+  res.json({ noLeidas, notificaciones })
+}))
+
+// GET /api/notifications/panel  (autoridad y administrador) →  { noLeidas, notificaciones: [...] }
+// Reportes nuevos de su región y, para el administrador, las alertas que publican las autoridades.
+router.get('/panel', verificarRol('autoridad', 'administrador'), asyncHandler(async (req, res) => {
+  const [notificaciones, noLeidas] = await Promise.all([listarDePanel(req.usuario.id), contarNoLeidasPanel(req.usuario.id)])
   res.json({ noLeidas, notificaciones })
 }))
 

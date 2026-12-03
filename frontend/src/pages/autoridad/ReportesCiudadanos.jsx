@@ -81,7 +81,7 @@ function Reporte({ reporte, alActualizar }) {
       <p className="text-tinta-suave">{reporte.descripcion}</p>
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-hundido px-3 py-2 text-nota">
         <Icono nombre="ubicacion" tam={18} peso="fill" className="text-acento dark:text-acento-fuerte" />
-        <span><strong>Lugar:</strong> {reporte.referencia ?? 'Sin referencia'}</span>
+        <span><strong>Lugar:</strong> {reporte.referencia ?? 'Sin referencia'}{reporte.municipio ? ` · ${reporte.municipio}` : ''}</span>
         {reporte.latitud !== null && (
           <a href={enlaceRuta(reporte)} target="_blank" rel="noreferrer" className="font-bold">Ver en el mapa →</a>
         )}

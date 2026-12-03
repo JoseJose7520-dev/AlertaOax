@@ -303,3 +303,12 @@ CREATE TABLE IF NOT EXISTS correos_eliminados (
     veces        INTEGER     NOT NULL DEFAULT 0,
     ultima_baja  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Avisos del panel: la autoridad recibe un aviso por cada reporte ciudadano de su región, y el
+-- administrador por cada alerta que publican las autoridades y por los reportes de su región.
+-- La tabla de notificaciones ahora guarda avisos de alerta o de reporte.
+ALTER TABLE notificaciones ALTER COLUMN alerta_id DROP NOT NULL;
+ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS reporte_id INTEGER REFERENCES reportes (id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_notificaciones_usuario_reporte ON notificaciones (usuario_id, reporte_id) WHERE reporte_id IS NOT NULL;
+-- Municipio del reporte: el más cercano a la ubicación que mandó el ciudadano (dentro de su región)
+ALTER TABLE reportes ADD COLUMN IF NOT EXISTS municipio VARCHAR(120);
