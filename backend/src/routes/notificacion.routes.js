@@ -3,6 +3,8 @@ import ErrorHttp from '../utils/ErrorHttp.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { verificarToken } from '../middlewares/verificarToken.js'
 import { contarNoLeidas, listarDeUsuario, marcarLeida, marcarTodasLeidas } from '../models/notificacion.model.js'
+import { borrarSuscripcion, guardarSuscripcion } from '../models/push.model.js'
+import { clavesVapid } from '../utils/webpush.js'
 
 const router = Router()
 router.use(verificarToken)
@@ -14,6 +16,31 @@ router.get('/', asyncHandler(async (req, res) => {
     contarNoLeidas(req.usuario.id),
   ])
   res.json({ noLeidas, notificaciones })
+}))
+
+// GET /api/notifications/push/clave  →  { clave }  (clave pública VAPID para suscribir el navegador)
+router.get('/push/clave', (req, res) => {
+  res.json({ clave: clavesVapid().publicaB64 })
+})
+
+// POST /api/notifications/push   Body: la suscripción del navegador { endpoint, keys: { p256dh, auth } }
+router.post('/push', asyncHandler(async (req, res) => {
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : ''
+  const p256dh = req.body?.keys?.p256dh
+  const auth = req.body?.keys?.auth
+  let valido = false
+  try { valido = new URL(endpoint).protocol === 'https:' } catch { /* URL inválida */ }
+  if (!valido || endpoint.length > 1000 || typeof p256dh !== 'string' || typeof auth !== 'string' || p256dh.length > 200 || auth.length > 100) {
+    throw new ErrorHttp(400, 'La suscripción de notificaciones no es válida.')
+  }
+  await guardarSuscripcion(req.usuario.id, { endpoint, p256dh, auth })
+  res.status(201).json({ mensaje: 'Listo: te avisaremos en este dispositivo cuando haya una alerta en tu región.' })
+}))
+
+// DELETE /api/notifications/push   Body: { endpoint }
+router.delete('/push', asyncHandler(async (req, res) => {
+  if (typeof req.body?.endpoint === 'string') await borrarSuscripcion(req.body.endpoint, req.usuario.id)
+  res.json({ mensaje: 'Ya no recibirás avisos en este dispositivo.' })
 }))
 
 // PATCH /api/notifications/leer-todas

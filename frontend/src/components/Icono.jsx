@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, ArrowRight, Backpack, Bell, Broadcast, CaretLeft, CaretRight, ChartBar, Check, CheckCircle,
+  ArrowLeft, ArrowRight, Backpack, Bell, BellRinging, BellSlash, Broadcast, CaretLeft, CaretRight, ChartBar, Check, CheckCircle,
   ClipboardText, Clock, Envelope, Eye, EyeSlash, FileText, HouseLine, House, Hurricane, Info, Lifebuoy,
   Lightning, ListBullets, LockKey, MagnifyingGlass, MapPin, MapTrifold, Megaphone, Moon, Mountains,
   NavigationArrow, Phone, PlusCircle, Pulse, Question, ShareNetwork, ShieldCheck, SignOut, Siren, Sun,
@@ -11,7 +11,7 @@ import {
 // Íconos duotono (Phosphor). Los nombres en español son los que usa toda la app.
 const ICONOS = {
   abajo: CaretDown, whatsapp: WhatsappLogo, contacto: ChatCircleDots, galleta: Cookie, mira: Crosshair,
-  campana: Bell, mapa: MapTrifold, mochila: Backpack, mas: PlusCircle, ubicacion: MapPin, alerta: Warning,
+  campana: Bell, campanaSonando: BellRinging, campanaApagada: BellSlash, mapa: MapTrifold, mochila: Backpack, mas: PlusCircle, ubicacion: MapPin, alerta: Warning,
   flecha: ArrowRight, atras: CaretLeft, derecha: CaretRight, regresar: ArrowLeft, telefono: Phone, casa: House,
   navegar: NavigationArrow, palomita: Check, salir: SignOut, camara: Camera, usuario: User, usuarios: Users,
   comunidad: UsersThree, escudo: ShieldCheck, grafica: ChartBar, lista: ListBullets, sismo: Pulse,

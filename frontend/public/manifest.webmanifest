@@ -1,15 +1,27 @@
 {
-  "name": "AlertaOax",
+  "id": "/",
+  "name": "AlertaOax · Alertas oficiales de Oaxaca",
   "short_name": "AlertaOax",
-  "description": "Alertas oficiales y preparación ante desastres para Oaxaca.",
+  "description": "Alertas oficiales y preparación ante desastres para las 8 regiones de Oaxaca.",
   "lang": "es-MX",
-  "start_url": "/",
+  "dir": "ltr",
+  "start_url": "/?origen=app",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0B1120",
   "theme_color": "#2563EB",
+  "categories": ["news", "utilities", "weather"],
   "icons": [
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
-    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+    { "src": "/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/insignia-96.png", "sizes": "96x96", "type": "image/png", "purpose": "monochrome" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Alertas de mi región", "short_name": "Alertas", "url": "/", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Mapa de albergues", "short_name": "Mapa", "url": "/mapa", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Reportar un incidente", "short_name": "Reportar", "url": "/reportar", "icons": [{ "src": "/icono-192.png", "sizes": "192x192" }] }
   ]
 }

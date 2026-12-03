@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { Circle, CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet'
 import { useSearchParams } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useRegionActiva } from '../hooks/useRegionActiva.js'
 import { useApi } from '../hooks/useApi.js'
-import { NIVELES, ORDEN_NIVELES, TIPOS_ALERTA } from '../utils/catalogos.js'
+import { NIVELES, ORDEN_NIVELES } from '../utils/catalogos.js'
 import { CENTRO_OAXACA, CENTRO_REGION, distanciaKm, enlaceRuta, obtenerUbicacion, textoDistancia } from '../utils/geo.js'
 import Aviso from '../components/Aviso.jsx'
 import Cargando from '../components/Cargando.jsx'
@@ -108,6 +108,48 @@ function MoverMapa({ centro, zoom, limites }) {
   return null
 }
 
+// ---------- Riesgo por distancia ----------
+// Cada zona se dibuja en anillos: el centro tiene el nivel de la zona; hasta 2 veces su radio, un nivel menos;
+// hasta 3 veces, otro nivel menos; fuera de los anillos, el resto de la región queda en riesgo «muy bajo».
+const ANILLOS = [1, 2, 3]
+const MUY_BAJO = { nombre: 'Muy bajo', hex: '#64748B' }
+const nivelBajado = (nivel, pasos) => ORDEN_NIVELES[Math.max(ORDEN_NIVELES.indexOf(nivel) - pasos, 0)]
+const infoNivel = (clave) => (clave === 'muy_bajo' ? MUY_BAJO : NIVELES[clave] ?? NIVELES.vigilancia)
+
+/** Nivel de riesgo en un punto según la distancia a cada zona, y la zona más cercana con sus kilómetros. */
+function riesgoEnPunto(punto, zonas) {
+  let nivel = 'muy_bajo'
+  let cercana = null
+  for (const z of zonas) {
+    const km = distanciaKm(punto, z)
+    if (!cercana || km < cercana.km) cercana = { zona: z, km }
+    const anillo = ANILLOS.findIndex((m) => km <= (z.radio_m / 1000) * m)
+    if (anillo === -1) continue
+    const aqui = nivelBajado(z.nivel, anillo)
+    if (nivel === 'muy_bajo' || ORDEN_NIVELES.indexOf(aqui) > ORDEN_NIVELES.indexOf(nivel)) nivel = aqui
+  }
+  return { nivel, cercana }
+}
+
+/** Al tocar un punto del mapa se mide su distancia a la zona de riesgo más cercana. */
+function MedirAlTocar({ onPunto }) {
+  useMapEvents({ click: (e) => onPunto({ latitud: e.latlng.lat, longitud: e.latlng.lng }) })
+  return null
+}
+
+/** Texto: «Riesgo alto aquí · a 1.8 km del centro de Río Atoyac (riesgo crítico)». */
+function ResumenRiesgo({ titulo, r }) {
+  const n = infoNivel(r.nivel)
+  return (
+    <span className="flex flex-col gap-0.5">
+      <strong>{titulo}: riesgo {n.nombre.toLowerCase()}</strong>
+      {r.cercana && (
+        <span>A {textoDistancia(r.cercana.km)} del centro de «{r.cercana.zona.nombre}» (riesgo {infoNivel(r.cercana.zona.nivel).nombre.toLowerCase()}, radio {textoDistancia(r.cercana.zona.radio_m / 1000)})</span>
+      )}
+    </span>
+  )
+}
+
 /** Leyenda fija: el nivel de cada zona se explica con texto, no solo con color. */
 function Leyenda() {
   return (
@@ -119,8 +161,15 @@ function Leyenda() {
         </li>
       ))}
       <li className="flex items-center gap-1.5">
+        <span className="size-3.5 rounded-full border-2 border-dashed" style={{ borderColor: MUY_BAJO.hex }} aria-hidden="true" />
+        Fuera de los anillos: muy bajo
+      </li>
+      <li className="flex items-center gap-1.5">
         <span className="flex size-4.5 items-center justify-center rounded bg-acento text-white" aria-hidden="true"><Icono nombre="casa" tam={12} peso="fill" /></span>
         Albergue
+      </li>
+      <li className="basis-full text-tenue">
+        Cada zona baja un nivel de riesgo cada vez que te alejas un radio más (hasta 3 radios). Toca cualquier punto del mapa para medir los kilómetros a la zona más cercana.
       </li>
     </ul>
   )
@@ -150,6 +199,7 @@ export default function Mapa() {
   const [ubicacion, setUbicacion] = useState(null)
   const [errorUbicacion, setErrorUbicacion] = useState('')
   const [seleccion, setSeleccion] = useState(null)
+  const [punto, setPunto] = useState(null) // lugar que se tocó en el mapa para medir
 
   const filtro = todoOaxaca ? 'todas' : encodeURIComponent(region ?? 'todas')
   const albergues = useApi(`/shelters?region=${filtro}`)
@@ -177,6 +227,10 @@ export default function Mapa() {
     return { centro: CENTRO_REGION[region] ?? CENTRO_OAXACA, zoom: 9 }
   }, [ubicacion, lista, todoOaxaca, region, seleccion, elegido])
 
+  const listaZonas = zonas.datos?.zonas ?? []
+  const medido = punto && listaZonas.length ? riesgoEnPunto(punto, listaZonas) : null
+  const riesgoTuyo = ubicacion && listaZonas.length ? riesgoEnPunto(ubicacion, listaZonas) : null
+
   async function usarMiUbicacion() {
     setErrorUbicacion('')
     try {
@@ -196,7 +250,7 @@ export default function Mapa() {
   }
 
   // Al cambiar de región en el encabezado, se quita la selección anterior
-  useEffect(() => { setSeleccion(null) }, [region])
+  useEffect(() => { setSeleccion(null); setPunto(null) }, [region])
 
   useEffect(() => {
     if (cerca) usarMiUbicacion()
@@ -225,17 +279,31 @@ export default function Mapa() {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
-            {verZonas && zonas.datos?.zonas.map((z) => {
-              const n = NIVELES[z.nivel] ?? NIVELES.vigilancia
-              return (
-                <Circle key={z.id} center={[z.latitud, z.longitud]} radius={z.radio_m}
-                  pathOptions={{ color: n.hex, fillColor: n.hex, fillOpacity: 0.2, weight: 2, dashArray: '6 4' }}>
-                  <Popup>
-                    <strong>{z.nombre}</strong><br />{TIPOS_ALERTA[z.tipo]} · Riesgo {n.nombre.toLowerCase()}
-                  </Popup>
-                </Circle>
-              )
-            })}
+            {verZonas && listaZonas.flatMap((z) => (
+              // Del anillo más grande al más chico, para que el del centro quede encima
+              [...ANILLOS].reverse().map((m) => {
+                const n = NIVELES[nivelBajado(z.nivel, m - 1)]
+                return (
+                  <Circle key={`${z.id}-${m}`} center={[z.latitud, z.longitud]} radius={z.radio_m * m} interactive={false}
+                    pathOptions={{ color: n.hex, fillColor: n.hex, fillOpacity: m === 1 ? 0.28 : 0.1, weight: m === 1 ? 2.5 : 1.5, dashArray: m === 1 ? undefined : '6 4' }} />
+                )
+              })
+            ))}
+            {verZonas && <MedirAlTocar onPunto={setPunto} />}
+            {verZonas && medido && (
+              <>
+                {medido.cercana && (
+                  <Polyline positions={[[punto.latitud, punto.longitud], [medido.cercana.zona.latitud, medido.cercana.zona.longitud]]}
+                    pathOptions={{ color: '#0F172A', weight: 2, dashArray: '4 6' }} interactive={false} />
+                )}
+                <CircleMarker center={[punto.latitud, punto.longitud]} radius={7}
+                  pathOptions={{ color: '#fff', weight: 3, fillColor: infoNivel(medido.nivel).hex, fillOpacity: 1 }}>
+                  <Tooltip permanent direction="top" offset={[0, -6]}>
+                    {infoNivel(medido.nivel).nombre}{medido.cercana ? ` · ${textoDistancia(medido.cercana.km)}` : ''}
+                  </Tooltip>
+                </CircleMarker>
+              </>
+            )}
             {verAlbergues && lista.map((a) => (
               <Marker key={a.id} position={[a.latitud, a.longitud]} icon={iconoAlbergue(elegido?.id === a.id)}
                 eventHandlers={{ click: () => elegirEnMapa(a.id) }} title={a.nombre} alt={`Albergue ${a.nombre}`} />
@@ -251,6 +319,13 @@ export default function Mapa() {
             <Icono nombre="navegar" tam={20} peso="fill" /> Mi ubicación
           </button>
         </div>
+          {verZonas && (riesgoTuyo || medido) && (
+            <div className="tarjeta flex flex-col gap-2 p-4 text-nota" role="status">
+              {riesgoTuyo && <ResumenRiesgo titulo="En tu ubicación" r={riesgoTuyo} />}
+              {medido && <ResumenRiesgo titulo="En el punto que tocaste" r={medido} />}
+              {medido && <button type="button" onClick={() => setPunto(null)} className="self-start font-bold text-acento dark:text-acento-fuerte">Quitar medición</button>}
+            </div>
+          )}
           {verZonas && <Leyenda />}
           <Aviso tipo="error">{errorUbicacion}</Aviso>
         </div>

@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { useAuth } from '../context/AuthContext.jsx'
+import { useId, useMemo, useState } from 'react'
 import { useApi } from '../hooks/useApi.js'
+import { useRegionActiva } from '../hooks/useRegionActiva.js'
 import { api } from '../services/api.js'
 import { GUIAS, MOCHILA } from '../utils/guias.js'
 import { fechaCorta } from '../utils/catalogos.js'
@@ -117,8 +117,100 @@ const aFormulario = (p) => p
   ? { nombre: p.nombre ?? '', puntoReunion: p.punto_reunion ?? '', albergueId: p.albergue_id ?? '', contactoExterno: p.contacto_externo ?? '', necesidades: p.necesidades ?? '' }
   : VACIO
 
+// Sin acentos ni mayúsculas, para que «tehuantepec» encuentre «Tehuantepec»
+const normalizar = (s) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const MAX_OPCIONES = 60
+
+/** Buscador de albergues: al abrirlo muestra la lista (primero los de tu región) y filtra mientras escribes. */
+function BuscadorAlbergue({ albergues, region, valor, onCambio }) {
+  const id = useId()
+  const [texto, setTexto] = useState('')
+  const [abierto, setAbierto] = useState(false)
+  const [activo, setActivo] = useState(0)
+  const elegido = albergues.find((a) => String(a.id) === String(valor)) ?? null
+
+  const opciones = useMemo(() => {
+    const palabras = normalizar(texto).split(/\s+/).filter(Boolean)
+    return albergues
+      .filter((a) => {
+        const donde = normalizar(`${a.nombre} ${a.direccion} ${a.region}`)
+        return palabras.every((p) => donde.includes(p))
+      })
+      .sort((x, y) => (y.region === region) - (x.region === region) || x.region.localeCompare(y.region, 'es') || x.nombre.localeCompare(y.nombre, 'es'))
+  }, [albergues, texto, region])
+  const visibles = opciones.slice(0, MAX_OPCIONES)
+
+  function elegir(a) {
+    onCambio(a ? String(a.id) : '')
+    setTexto('')
+    setAbierto(false)
+  }
+
+  function teclas(e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAbierto(true); setActivo((i) => Math.min(i + 1, visibles.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActivo((i) => Math.max(i - 1, 0)) }
+    else if (e.key === 'Enter' && abierto) { e.preventDefault(); if (visibles[activo]) elegir(visibles[activo]) }
+    else if (e.key === 'Escape') { setAbierto(false); setTexto('') }
+  }
+
+  return (
+    <div className="etiqueta relative">
+      <label htmlFor={id}>Albergue al que iremos</label>
+      <div className="relative">
+        <input
+          id={id}
+          type="text"
+          role="combobox"
+          aria-expanded={abierto}
+          aria-controls={`${id}-lista`}
+          aria-autocomplete="list"
+          autoComplete="off"
+          className="campo w-full pr-10 font-normal"
+          placeholder={albergues.length ? 'Escribe para buscar o elige de la lista' : 'Cargando albergues…'}
+          value={abierto ? texto : (elegido?.nombre ?? '')}
+          onFocus={() => { setAbierto(true); setActivo(0) }}
+          onClick={() => setAbierto(true)}
+          onChange={(e) => { setTexto(e.target.value); setAbierto(true); setActivo(0) }}
+          onKeyDown={teclas}
+          onBlur={() => setTimeout(() => { setAbierto(false); setTexto('') }, 150)}
+        />
+        {elegido && !abierto && (
+          <button type="button" onClick={() => elegir(null)} className="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-tenue hover:bg-hundido hover:text-tinta" aria-label="Quitar albergue">
+            <Icono nombre="cerrar" tam={18} />
+          </button>
+        )}
+      </div>
+      {elegido && !abierto && <span className="text-nota font-normal text-tenue">{elegido.direccion} · {elegido.region}</span>}
+      {abierto && (
+        <ul id={`${id}-lista`} role="listbox" className="absolute top-full right-0 left-0 z-30 mt-1 max-h-72 overflow-y-auto rounded-xl border border-linea bg-superficie p-1 font-normal shadow-tarjeta">
+          <li role="option" aria-selected={!elegido}>
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(null)} className="w-full rounded-lg px-3 py-2 text-left text-tenue hover:bg-hundido">Sin elegir</button>
+          </li>
+          {visibles.map((a, i) => (
+            <li key={a.id} role="option" aria-selected={elegido?.id === a.id}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => elegir(a)}
+                onMouseEnter={() => setActivo(i)}
+                className={`flex w-full flex-col rounded-lg px-3 py-2 text-left ${i === activo ? 'bg-acento-claro' : 'hover:bg-hundido'}`}
+              >
+                <span className="font-semibold">{a.nombre}</span>
+                <span className="text-nota text-tenue">{a.direccion} · {a.region}</span>
+              </button>
+            </li>
+          ))}
+          {opciones.length === 0 && <li className="px-3 py-2 text-nota text-tenue">No hay albergues con «{texto}».</li>}
+          {opciones.length > MAX_OPCIONES && <li className="px-3 py-2 text-nota text-tenue">Hay {opciones.length - MAX_OPCIONES} más: escribe el municipio o el nombre para encontrarlo.</li>}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 /** Crear o editar un plan. Lo mínimo para que sirva: nombre, dónde se reúnen y a quién llamar. */
 function FormularioPlan({ plan, albergues, alGuardar, alCancelar }) {
+  const { region } = useRegionActiva()
   const [form, setForm] = useState(aFormulario(plan))
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -165,13 +257,8 @@ function FormularioPlan({ plan, albergues, alGuardar, alCancelar }) {
           <input className={`campo font-normal ${borde('puntoReunion')}`} maxLength={250} placeholder="Ej. Parque central, frente a la iglesia" value={form.puntoReunion} onChange={cambiar('puntoReunion')} />
           {ver('puntoReunion') && <span className="text-nota font-semibold text-riesgo-critico-texto">{ver('puntoReunion')}</span>}
         </label>
-        <label className="etiqueta">
-          Albergue al que iremos
-          <select className="campo font-normal" value={form.albergueId} onChange={cambiar('albergueId')}>
-            <option value="">Sin elegir</option>
-            {albergues.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-          </select>
-        </label>
+        <BuscadorAlbergue albergues={albergues} region={region} valor={form.albergueId}
+          onCambio={(v) => { setForm((f) => ({ ...f, albergueId: v })); setError('') }} />
         <label className="etiqueta">
           Contacto foráneo (fuera de la región) *
           <input className={`campo font-normal ${borde('contactoExterno')}`} maxLength={160} placeholder="Ej. Tía Rosa 951 123 4567" value={form.contactoExterno} onChange={cambiar('contactoExterno')} />
@@ -339,10 +426,10 @@ function PlanesFamiliares({ albergues }) {
 }
 
 export default function Preparate() {
-  const { usuario } = useAuth()
   const [pestana, setPestana] = useState('mochila')
   const planApi = useApi('/plan')
-  const alberguesApi = useApi(`/shelters?region=${encodeURIComponent(usuario.region ?? 'todas')}`)
+  // Todos los albergues de Oaxaca: el buscador pone primero los de la región activa
+  const alberguesApi = useApi('/shelters?region=todas')
   // null = todavía no hay cambios locales; se usa lo que viene del servidor
   const [mochilaLocal, setMochila] = useState(null)
   const [guardandoMochila, setGuardandoMochila] = useState(false)
