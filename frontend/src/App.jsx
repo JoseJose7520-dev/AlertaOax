@@ -27,7 +27,7 @@ import Perfil from './pages/Perfil.jsx'
 
 const MENU_AUTORIDAD = [
   { a: '/autoridad', texto: 'Publicar alerta', corto: 'Publicar', icono: 'megafono', exacta: true },
-  { a: '/autoridad/alertas', texto: 'Alertas de mi región', corto: 'Alertas', icono: 'lista' },
+  { a: '/autoridad/alertas', texto: 'Alertas publicadas', corto: 'Alertas', icono: 'lista' },
   { a: '/autoridad/reportes', texto: 'Reportes ciudadanos', corto: 'Reportes', icono: 'reporte' },
 ]
 const MENU_ADMIN = [

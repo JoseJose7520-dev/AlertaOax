@@ -1,4 +1,5 @@
 import { enviarAvisoAlerta } from '../utils/correo.js'
+import { avisarAlertaPorPush } from '../utils/avisosPush.js'
 import { env } from '../config/env.js'
 import ErrorHttp from '../utils/ErrorHttp.js'
 import { buscarPorId } from '../models/usuario.model.js'
@@ -54,6 +55,11 @@ export async function publicar(req, res) {
   })
   const alerta = await buscarAlerta(alertaId)
 
+  // Notificación push a los celulares y navegadores de la región (en segundo plano)
+  avisarAlertaPorPush(alerta, region.id)
+    .then(({ entregados, total }) => console.log(`[push] Alerta ${alertaId}: ${entregados} de ${total} aviso(s) entregados.`))
+    .catch((err) => console.error(`[push] No se pudo avisar la alerta ${alertaId}:`, err.message))
+
   // Alertas críticas y altas: además se avisa por correo (en segundo plano, sin hacer esperar a quien publica)
   let avisosCorreo = 0
   if (nivel === 'critico' || nivel === 'alto') {
@@ -96,18 +102,13 @@ export async function mias(req, res) {
 
 /**
  * GET /api/alerts/panel   (autoridad o administrador)
- * - Autoridad: todas las alertas de su región (las suyas, las de otras autoridades y las del administrador).
- * - Administrador: las de todo Oaxaca, para revisar lo que publican las autoridades.
+ * Todas las alertas de Oaxaca: las que publicó esta cuenta y las de otras autoridades y del administrador.
+ * (Una autoridad puede publicar para cualquier región, así que filtrar por su región ocultaba sus propias alertas.)
  */
 export async function panel(req, res) {
-  let regionId = null
   let region = null
-  if (req.usuario.rol === 'autoridad') {
-    const usuario = await buscarPorId(req.usuario.id)
-    region = usuario?.region ?? null
-    regionId = (await buscarRegionPorNombre(region ?? ''))?.id ?? -1
-  }
-  const alertas = await listarParaPanel(regionId)
+  if (req.usuario.rol === 'autoridad') region = (await buscarPorId(req.usuario.id))?.region ?? null
+  const alertas = await listarParaPanel(null)
   res.json({
     region,
     alertas: alertas.map((a) => ({ ...a, es_mia: a.autoridad_id === req.usuario.id })),

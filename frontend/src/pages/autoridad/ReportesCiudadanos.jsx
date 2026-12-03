@@ -29,6 +29,20 @@ function Reporte({ reporte, alActualizar }) {
   // Para corregir un error: «Atendido» regresa a «En atención» y «En atención» regresa a «Recibido»
   const anterior = reporte.estado === 'atendido' ? 'en_atencion' : reporte.estado === 'en_atencion' ? 'recibido' : null
   const [regresando, setRegresando] = useState(false)
+  const [borrando, setBorrando] = useState(false)
+
+  async function eliminar() {
+    setEnviando(true)
+    setError('')
+    try {
+      const r = await api.borrar(`/reports/${reporte.id}`)
+      setBorrando(false)
+      alActualizar(r.mensaje)
+    } catch (err) {
+      setError(err.message)
+      setEnviando(false)
+    }
+  }
 
   async function cambiar(estado) {
     setEnviando(true)
@@ -86,12 +100,18 @@ function Reporte({ reporte, alActualizar }) {
           </button>
         </div>
       )}
-      {anterior && (
-        <button type="button" disabled={enviando} onClick={() => { setError(''); setRegresando(true) }}
-          className="inline-flex min-h-11 items-center gap-2 self-start rounded-xl px-2 text-nota font-bold text-tenue hover:bg-hundido hover:text-tinta">
-          <Icono nombre="regresar" tam={18} /> Regresar a «{ESTADOS_REPORTE[anterior].nombre}»
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {anterior ? (
+          <button type="button" disabled={enviando} onClick={() => { setError(''); setRegresando(true) }}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-nota font-bold text-tenue hover:bg-hundido hover:text-tinta">
+            <Icono nombre="regresar" tam={18} /> Regresar a «{ESTADOS_REPORTE[anterior].nombre}»
+          </button>
+        ) : <span />}
+        <button type="button" disabled={enviando} onClick={() => { setError(''); setBorrando(true) }}
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-riesgo-critico/50 px-3 text-nota font-bold text-riesgo-critico-texto hover:bg-riesgo-critico-fondo">
+          <Icono nombre="eliminar" tam={18} /> Eliminar
         </button>
-      )}
+      </div>
       <Aviso tipo="error">{error}</Aviso>
       {anterior && (
         <Confirmar
@@ -113,6 +133,20 @@ function Reporte({ reporte, alActualizar }) {
           <Aviso tipo="error">{error}</Aviso>
         </Confirmar>
       )}
+      <Confirmar
+        abierto={borrando}
+        icono="eliminar"
+        tono="peligro"
+        titulo={`¿Eliminar el reporte #${reporte.id}?`}
+        textoConfirmar="Sí, eliminar"
+        textoCancelar="Cancelar"
+        enviando={enviando}
+        onConfirmar={eliminar}
+        onCancelar={() => setBorrando(false)}
+      >
+        <p>Úsalo para reportes falsos, de broma o repetidos. Se borra para siempre y el ciudadano ya no lo verá en «Mis reportes».</p>
+        <Aviso tipo="error">{error}</Aviso>
+      </Confirmar>
     </article>
   )
 }

@@ -5,6 +5,7 @@ import BarraInferior, { SECCIONES_CIUDADANO } from '../BarraInferior.jsx'
 import BotonTema from '../BotonTema.jsx'
 import Icono from '../Icono.jsx'
 import Logo from '../Logo.jsx'
+import { BotonAvisosPush } from '../AvisosPush.jsx'
 import Notificaciones from '../Notificaciones.jsx'
 import PieLegal from '../PieLegal.jsx'
 import SelectorRegion from '../SelectorRegion.jsx'
@@ -75,6 +76,7 @@ export default function LayoutCiudadano() {
           <p className="hidden text-subtitulo font-bold lg:block">Hola, {usuario?.nombre?.split(' ')[0]}</p>
           <div className="flex items-center gap-1.5">
             <SelectorRegion valor={region} propia={usuario?.region} onCambio={cambiarRegion} />
+            <div className="max-[399px]:hidden"><BotonAvisosPush /></div>
             <Notificaciones />
             <BotonTema />
             <NavLink

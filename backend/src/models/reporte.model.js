@@ -65,3 +65,9 @@ export async function listarParaExportar(regionId = null, estado = null) {
   const { rows } = await consulta(`${SELECT_REPORTE} ${filtro} ORDER BY rp.creado_en DESC`, params)
   return rows
 }
+
+/** Borra un reporte (lo hace la autoridad de su región o el administrador). */
+export async function eliminarReporte(id) {
+  const { rowCount } = await consulta('DELETE FROM reportes WHERE id = $1', [id])
+  return rowCount > 0
+}

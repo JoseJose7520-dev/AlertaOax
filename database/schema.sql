@@ -275,3 +275,15 @@ CREATE TABLE IF NOT EXISTS accesos_fallidos (
     creado_en  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_accesos_fallidos_fecha ON accesos_fallidos (creado_en DESC);
+
+-- Notificaciones push (PWA): cada navegador o celular donde la persona activó los avisos.
+-- El servidor manda el aviso al «endpoint» del navegador, cifrado con las llaves p256dh y auth.
+CREATE TABLE IF NOT EXISTS suscripciones_push (
+    id          SERIAL PRIMARY KEY,
+    usuario_id  INTEGER      NOT NULL REFERENCES usuarios (id) ON DELETE CASCADE,
+    endpoint    TEXT         NOT NULL UNIQUE,
+    p256dh      VARCHAR(200) NOT NULL,
+    auth        VARCHAR(100) NOT NULL,
+    creado_en   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_suscripciones_push_usuario ON suscripciones_push (usuario_id);

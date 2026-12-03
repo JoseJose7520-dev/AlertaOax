@@ -2,7 +2,7 @@ import ErrorHttp from '../utils/ErrorHttp.js'
 import { errorDescripcionReporte } from '../utils/validaciones.js'
 import { buscarPorId } from '../models/usuario.model.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
-import { actualizarEstado, buscarReporte, crearReporte, listarDeUsuario, listarParaAutoridad, listarParaExportar } from '../models/reporte.model.js'
+import { actualizarEstado, buscarReporte, crearReporte, eliminarReporte, listarDeUsuario, listarParaAutoridad, listarParaExportar } from '../models/reporte.model.js'
 import { generarCsv } from '../utils/csv.js'
 
 export const TIPOS_REPORTE = ['inundacion', 'deslave', 'arbol', 'cable', 'vivienda', 'otro']
@@ -92,6 +92,18 @@ export async function exportarCsv(req, res) {
   res.send(csv)
 }
 
+/** El reporte existe y, si quien pide es autoridad, está aprobada y el reporte es de su región. */
+async function reporteDeMiRegion(req, id) {
+  const reporte = await buscarReporte(id)
+  if (!reporte) throw new ErrorHttp(404, 'El reporte no existe.')
+  if (req.usuario.rol === 'autoridad') {
+    const usuario = await buscarPorId(req.usuario.id)
+    if (usuario?.estado_validacion !== 'aprobada') throw new ErrorHttp(403, 'Tu cuenta de autoridad no está aprobada.')
+    if (usuario.region !== reporte.region) throw new ErrorHttp(403, 'Este reporte es de otra región.')
+  }
+  return reporte
+}
+
 /** PATCH /api/reports/:id/estado   (autoridad de esa región o administrador)  Body: { estado, nota? } */
 export async function cambiarEstado(req, res) {
   const id = Number(req.params.id)
@@ -101,14 +113,17 @@ export async function cambiarEstado(req, res) {
   if (!ESTADOS.includes(estado)) throw new ErrorHttp(400, 'Estado inválido.')
   if (nota && nota.length > 500) throw new ErrorHttp(400, 'La nota es muy larga (máximo 500 caracteres).')
 
-  const reporte = await buscarReporte(id)
-  if (!reporte) throw new ErrorHttp(404, 'El reporte no existe.')
-  if (req.usuario.rol === 'autoridad') {
-    const usuario = await buscarPorId(req.usuario.id)
-    if (usuario?.estado_validacion !== 'aprobada') throw new ErrorHttp(403, 'Tu cuenta de autoridad no está aprobada.')
-    if (usuario.region !== reporte.region) throw new ErrorHttp(403, 'Este reporte es de otra región.')
-  }
+  await reporteDeMiRegion(req, id)
 
   await actualizarEstado(id, { estado, nota, autoridadId: req.usuario.id })
   res.json({ reporte: await buscarReporte(id), mensaje: 'Estado del reporte actualizado.' })
+}
+
+/** DELETE /api/reports/:id   (autoridad de esa región o administrador): para reportes falsos, de broma o repetidos */
+export async function eliminar(req, res) {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
+  await reporteDeMiRegion(req, id)
+  await eliminarReporte(id)
+  res.json({ mensaje: `Reporte #${id} eliminado.` })
 }

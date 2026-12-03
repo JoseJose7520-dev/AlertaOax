@@ -5,6 +5,7 @@ import { AlertaCompacta, AlertaDestacada } from '../components/TarjetaAlerta.jsx
 import Aviso from '../components/Aviso.jsx'
 import Cargando from '../components/Cargando.jsx'
 import Icono from '../components/Icono.jsx'
+import { TarjetaActivarAvisos } from '../components/AvisosPush.jsx'
 
 export default function Inicio() {
   const { region, propia, cambiarRegion } = useRegionActiva()
@@ -51,6 +52,8 @@ export default function Inicio() {
           </div>
         </section>
       )}
+
+      <TarjetaActivarAvisos />
 
       {restoRegion.length > 0 && (
         <section className="flex flex-col gap-2.5">
