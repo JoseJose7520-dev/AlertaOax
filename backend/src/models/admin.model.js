@@ -161,3 +161,13 @@ export async function cambiarActivo(usuarioId, activo) {
   )
   return rows[0] ?? null
 }
+
+/** Cambia la región de cualquier cuenta. Devuelve { id, nombre, rol, region } o null si no existe. */
+export async function cambiarRegion(usuarioId, regionId) {
+  const { rows } = await consulta(
+    `UPDATE usuarios u SET region_id = $2 WHERE u.id = $1
+     RETURNING u.id, u.nombre, u.rol, (SELECT nombre FROM regiones WHERE id = $2) AS region`,
+    [usuarioId, regionId],
+  )
+  return rows[0] ?? null
+}

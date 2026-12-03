@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import {
   actualizarPerfil, borrarSinVerificar, buscarPorCorreo, buscarPorGoogle, buscarPorId, cambiarPassword,
   crearUsuario, marcarCorreoVerificado, vincularGoogle, cambiarAvisosCorreo, guardarSolicitudAutoridad,
-  contarAlertasPublicadas, eliminarCuenta } from '../models/usuario.model.js'
+  contarAlertasPublicadas, eliminarCuenta, vecesEliminado } from '../models/usuario.model.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
 import { crearRecuperacion, usarRecuperacion } from '../models/recuperacion.model.js'
 import { comprobarCodigo, guardarCodigo, segundosDesdeEnvio } from '../models/verificacion.model.js'
@@ -120,6 +120,7 @@ export async function registrar(req, res) {
 
   const existente = await buscarPorCorreo(correo)
   if (existente?.correo_verificado) throw new ErrorHttp(409, 'Ya existe una cuenta con ese correo.')
+  if (!existente) await revisarCorreoEliminado(correo)
   // Un registro anterior que nunca confirmó el correo se descarta: así se puede corregir un dato y volver a intentar.
   if (existente) await borrarSinVerificar(existente.id)
 
@@ -290,6 +291,7 @@ export async function accesoGoogle(req, res) {
     }
   }
   if (usuario) return res.json(emitirSesion(usuario, req))
+  await revisarCorreoEliminado(correo)
 
   const region = await buscarRegionPorNombre(texto(req.body?.region))
   if (!region || req.body?.aceptaTerminos !== true) {
@@ -322,7 +324,8 @@ export async function perfilActual(req, res) {
 
 /**
  * PATCH /api/auth/perfil   Body: { nombre, telefono?, region? }
- * Cualquier cuenta cambia su nombre. Solo el ciudadano cambia su región (la de una autoridad la valida el administrador).
+ * Cualquier cuenta cambia su nombre. El ciudadano y el administrador cambian su región; la de una autoridad
+ * la cambia el administrador desde «Usuarios», porque define dónde publica alertas.
  */
 export async function editarPerfil(req, res) {
   const nombre = texto(req.body?.nombre).replace(/\s+/g, ' ')
@@ -334,7 +337,7 @@ export async function editarPerfil(req, res) {
   if (telefono && !/^\d{10}$/.test(telefono)) throw new ErrorHttp(400, 'El teléfono debe tener 10 dígitos, sin lada internacional.')
 
   let regionId
-  if (req.body?.region !== undefined && req.usuario.rol === 'ciudadano') {
+  if (req.body?.region !== undefined && (req.usuario.rol === 'ciudadano' || req.usuario.rol === 'administrador')) {
     const region = await buscarRegionPorNombre(texto(req.body.region))
     if (!region) throw new ErrorHttp(400, 'Elige una región válida.')
     regionId = region.id
@@ -405,6 +408,16 @@ export async function solicitarAutoridad(req, res) {
   })
 }
 
+/** Con un mismo correo se puede volver a crear una cuenta después de eliminarla solo estas veces. */
+export const MAX_CUENTAS_NUEVAS = 3
+
+/** Rechaza el registro si el correo ya agotó sus cuentas nuevas tras eliminar la anterior. */
+async function revisarCorreoEliminado(correo) {
+  if ((await vecesEliminado(correo)) > MAX_CUENTAS_NUEVAS) {
+    throw new ErrorHttp(403, `Con este correo ya se crearon y eliminaron cuentas ${MAX_CUENTAS_NUEVAS + 1} veces, así que no se puede registrar de nuevo. Usa otro correo o escribe al administrador.`)
+  }
+}
+
 /** Palabra que escribe quien no tiene contraseña (cuenta de Google) para confirmar que quiere borrar su cuenta. */
 export const PALABRA_ELIMINAR = 'ELIMINAR'
 
@@ -436,5 +449,10 @@ export async function eliminarMiCuenta(req, res) {
   }
 
   await eliminarCuenta(usuario.id)
-  res.json({ cerrarSesion: true, mensaje: 'Tu cuenta y tus datos personales se eliminaron. Tus reportes se conservan sin tu nombre.' })
+  // Bajas de este correo: la primera no cuenta como «cuenta nueva»; después quedan MAX_CUENTAS_NUEVAS registros
+  const restantes = Math.max(MAX_CUENTAS_NUEVAS + 1 - (await vecesEliminado(usuario.correo)), 0)
+  const extra = restantes > 0
+    ? ` Si quieres volver, puedes registrarte otra vez con este correo (te ${restantes === 1 ? 'queda 1 vez' : `quedan ${restantes} veces`}).`
+    : ' Este correo ya no se puede usar para registrarse de nuevo.'
+  res.json({ cerrarSesion: true, cuentasNuevasRestantes: restantes, mensaje: `Tu cuenta y tus datos personales se eliminaron. Tus reportes se conservan sin tu nombre.${extra}` })
 }

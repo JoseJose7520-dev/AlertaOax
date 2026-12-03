@@ -24,7 +24,7 @@ function Dato({ etiqueta, valor, icono }) {
 }
 
 /** Alerta publicada: franja de nivel, vigencia, personas notificadas, quién la publicó y botón Terminar. */
-function TarjetaPublicada({ a, onTerminar, puedeTerminar }) {
+function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar }) {
   const n = NIVELES[a.nivel] ?? NIVELES.vigilancia
   return (
     <li className={`tarjeta relative flex flex-col gap-3 overflow-hidden p-4 pl-5 md:flex-row md:items-center md:gap-4 ${a.vigente ? '' : 'opacity-75'}`}>
@@ -52,6 +52,11 @@ function TarjetaPublicada({ a, onTerminar, puedeTerminar }) {
         <span className="flex items-center gap-1.5 text-nota text-tinta-suave" title="Personas notificadas">
           <Icono nombre="campana" tam={18} className="text-tenue" /> <strong className="text-texto">{a.notificados}</strong> notificadas
         </span>
+        {onEliminar && (
+          <button type="button" onClick={() => onEliminar(a)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-nota font-bold text-tenue hover:bg-riesgo-critico-fondo hover:text-riesgo-critico-texto" aria-label={`Eliminar la alerta ${a.titulo}`}>
+            <Icono nombre="eliminar" tam={18} /> Eliminar
+          </button>
+        )}
         {a.vigente && puedeTerminar && (
           <button type="button" onClick={() => onTerminar(a)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-riesgo-critico/50 px-3.5 text-nota font-bold text-riesgo-critico-texto hover:bg-riesgo-critico-fondo">
             <Icono nombre="cerrar" tam={16} peso="bold" /> Terminar
@@ -82,6 +87,7 @@ export default function MisAlertas() {
   const regionUrl = params.get('region')
   const quitarFiltroUrl = () => setParams({}, { replace: true })
   const [terminando, setTerminando] = useState(null)
+  const [eliminando, setEliminando] = useState(null)
   const [enviando, setEnviando] = useState(false)
 
   async function terminar() {
@@ -97,6 +103,19 @@ export default function MisAlertas() {
     }
   }
 
+  async function eliminar() {
+    setEnviando(true)
+    try {
+      const r = await api.borrar(`/alerts/${eliminando.id}`)
+      setAviso({ tipo: 'exito', texto: r.mensaje })
+      recargar()
+    } catch (err) {
+      setAviso({ tipo: 'error', texto: err.message })
+    } finally {
+      setEnviando(false); setEliminando(null)
+    }
+  }
+
   const todas = (datos?.alertas ?? []).map((a) => ({ ...a, vigente: a.vigente && new Date(a.vigente_hasta).getTime() > ahora }))
   const alertas = (ambito === 'mias' ? todas.filter((a) => a.es_mia) : todas)
     .filter((a) => (!tipoUrl || a.tipo === tipoUrl) && (!regionUrl || a.region === regionUrl))
@@ -109,7 +128,7 @@ export default function MisAlertas() {
       <Encabezado rotulo={esAdmin ? 'Administración' : 'Panel de autoridad'} titulo={esAdmin ? 'Alertas publicadas' : 'Alertas'} icono="lista"
         acciones={<Link to="/autoridad" className="btn-principal"><Icono nombre="megafono" tam={20} peso="fill" /> Nueva alerta</Link>}>
         {esAdmin
-          ? 'Revisa las alertas que publican las autoridades de todo Oaxaca. Puedes terminar cualquiera que no corresponda.'
+          ? 'Revisa las alertas que publican las autoridades de todo Oaxaca. Puedes terminar o eliminar cualquiera que no corresponda.'
           : 'Las que publicaste y las que publicaron otras autoridades o el administrador en todo Oaxaca. Termina las tuyas si el riesgo pasó antes de lo previsto.'}
       </Encabezado>
       <Filtros etiqueta="Qué alertas ver" valor={ambito} onCambio={setAmbito}
@@ -142,7 +161,7 @@ export default function MisAlertas() {
       )}
       {lista.length > 0 && (
         <ul className="flex flex-col gap-2.5">
-          {lista.map((a) => <TarjetaPublicada key={a.id} a={a} onTerminar={setTerminando} puedeTerminar={a.es_mia || esAdmin} />)}
+          {lista.map((a) => <TarjetaPublicada key={a.id} a={a} onTerminar={setTerminando} puedeTerminar={a.es_mia || esAdmin} onEliminar={esAdmin ? setEliminando : null} />)}
         </ul>
       )}
       <Confirmar
@@ -160,6 +179,24 @@ export default function MisAlertas() {
           <>
             <p><strong className="text-tinta">{terminando.titulo}</strong> · {terminando.municipio ? `${terminando.municipio}, ` : ''}{terminando.region}</p>
             <p>Dejará de mostrarse a la población de inmediato. Hazlo solo si el riesgo ya pasó.</p>
+          </>
+        )}
+      </Confirmar>
+      <Confirmar
+        abierto={eliminando !== null}
+        icono="eliminar"
+        tono="peligro"
+        titulo="¿Eliminar esta alerta?"
+        textoConfirmar="Sí, eliminar"
+        textoCancelar="Cancelar"
+        enviando={enviando}
+        onConfirmar={eliminar}
+        onCancelar={() => setEliminando(null)}
+      >
+        {eliminando && (
+          <>
+            <p><strong className="text-tinta">{eliminando.titulo}</strong> · {eliminando.municipio ? `${eliminando.municipio}, ` : ''}{eliminando.region}</p>
+            <p>Se borra para siempre junto con sus avisos. Úsalo solo para alertas falsas o publicadas por error; si el riesgo ya pasó, mejor «Terminar».</p>
           </>
         )}
       </Confirmar>

@@ -6,7 +6,7 @@ import { buscarPorId } from '../models/usuario.model.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
 import { regionDeMunicipio } from '../utils/municipios.js'
 import {
-  autorDeAlerta, buscarAlerta, correosParaAviso, finalizarAlerta, listarActivas, listarParaPanel, listarPorAutor, publicarAlerta,
+  autorDeAlerta, buscarAlerta, correosParaAviso, eliminarAlerta, finalizarAlerta, listarActivas, listarParaPanel, listarPorAutor, publicarAlerta,
 } from '../models/alerta.model.js'
 
 export const TIPOS = ['sismo', 'huracan', 'inundacion', 'deslizamiento', 'otro']
@@ -135,4 +135,16 @@ export async function finalizar(req, res) {
   }
   if (!(await finalizarAlerta(id))) throw new ErrorHttp(409, 'La alerta ya no estaba vigente.')
   res.json({ mensaje: 'Alerta finalizada.' })
+}
+
+/**
+ * DELETE /api/alerts/:id   (solo administrador)
+ * Para una alerta publicada por error o falsa: se borra del historial junto con sus notificaciones.
+ * Si solo pasó el riesgo, lo correcto es «Terminar», que la conserva en el historial.
+ */
+export async function eliminar(req, res) {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
+  if (!(await eliminarAlerta(id))) throw new ErrorHttp(404, 'La alerta no existe.')
+  res.json({ mensaje: `Alerta #${id} eliminada.` })
 }

@@ -295,3 +295,11 @@ ALTER TABLE alertas ADD COLUMN IF NOT EXISTS municipio VARCHAR(120);
 ALTER TABLE autoridades DROP CONSTRAINT IF EXISTS autoridades_estado_validacion_check;
 ALTER TABLE autoridades ADD CONSTRAINT autoridades_estado_validacion_check
   CHECK (estado_validacion IN ('pendiente', 'aprobada', 'rechazada', 'retirada'));
+
+-- 3) Un correo cuya cuenta se eliminó puede registrarse de nuevo solo 3 veces (evita abusar de altas y bajas).
+--    Se guarda el hash SHA-256 del correo, no el correo: tras borrar la cuenta no queda el dato personal.
+CREATE TABLE IF NOT EXISTS correos_eliminados (
+    correo_hash  CHAR(64)    PRIMARY KEY,
+    veces        INTEGER     NOT NULL DEFAULT 0,
+    ultima_baja  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
