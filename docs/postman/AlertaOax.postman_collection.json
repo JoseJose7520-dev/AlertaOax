@@ -2435,6 +2435,47 @@
           ]
         },
         {
+          "name": "La autoridad recibe aviso del reporte nuevo de su región",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications/panel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications",
+                "panel"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutoridad}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Tiene el aviso del reporte\", () => pm.expect(j.notificaciones.map((x) => x.reporte_id)).to.include(Number(pm.collectionVariables.get(\"reporteId\"))));",
+                  "pm.test(\"Cuenta avisos sin leer\", () => pm.expect(j.noLeidas).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Reportes recibidos (autoridad)",
           "request": {
             "method": "GET",

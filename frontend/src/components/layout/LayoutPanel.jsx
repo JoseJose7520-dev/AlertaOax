@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { BotonAvisosPush } from '../AvisosPush.jsx'
+import NotificacionesPanel from '../NotificacionesPanel.jsx'
 import BotonTema from '../BotonTema.jsx'
 import Icono from '../Icono.jsx'
 import Logo from '../Logo.jsx'
@@ -30,18 +31,19 @@ export default function LayoutPanel({ titulo, enlaces }) {
         </div>
         <div className="flex items-center gap-1.5 text-texto sm:gap-2">
           {usuario?.rol === 'autoridad' && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-riesgo-bajo-fondo px-2.5 py-1 text-nota font-bold text-ok-texto">
+            <span className="hidden items-center gap-1.5 rounded-full sm:inline-flex bg-riesgo-bajo-fondo px-2.5 py-1 text-nota font-bold text-ok-texto">
               <Icono nombre="escudo" tam={16} peso="fill" /> Verificada
             </span>
           )}
           {usuario?.rol === 'administrador' && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-acento-claro px-2.5 py-1 text-nota font-bold text-acento dark:text-acento-fuerte">
+            <span className="hidden items-center gap-1.5 rounded-full sm:inline-flex bg-acento-claro px-2.5 py-1 text-nota font-bold text-acento dark:text-acento-fuerte">
               <Icono nombre="escudo" tam={16} peso="fill" /> Administrador
             </span>
           )}
           <Link to={`${base}/perfil`} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 font-medium text-tinta no-underline hover:bg-hundido" title="Mi perfil">
             <Icono nombre="perfil" tam={24} /> <span className="hidden md:inline">{usuario?.nombre}</span><span className="sr-only md:hidden">Mi perfil</span>
           </Link>
+          <NotificacionesPanel />
           <BotonAvisosPush />
           <BotonTema />
           <button type="button" onClick={cerrarSesion} className="btn-neutro min-h-11 text-nota">

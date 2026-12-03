@@ -39,3 +39,65 @@ export async function marcarLeida(id, usuarioId) {
 export async function marcarTodasLeidas(usuarioId) {
   await consulta('UPDATE notificaciones SET leida = TRUE WHERE usuario_id = $1 AND leida = FALSE', [usuarioId])
 }
+
+/**
+ * Aviso de un reporte nuevo para quien lo atiende: las autoridades aprobadas de esa región y los
+ * administradores de esa región (o sin región). Devuelve los ids de las cuentas avisadas.
+ */
+export async function avisarReporte(reporteId, regionId) {
+  const { rows } = await consulta(
+    `INSERT INTO notificaciones (usuario_id, reporte_id)
+     SELECT u.id, $1 FROM usuarios u LEFT JOIN autoridades au ON au.usuario_id = u.id
+     WHERE u.activo AND (
+       (u.rol = 'autoridad' AND au.estado_validacion = 'aprobada' AND u.region_id = $2)
+       OR (u.rol = 'administrador' AND (u.region_id = $2 OR u.region_id IS NULL)))
+     ON CONFLICT DO NOTHING
+     RETURNING usuario_id`,
+    [reporteId, regionId],
+  )
+  return rows.map((r) => r.usuario_id)
+}
+
+/**
+ * Aviso de una alerta para todos los administradores (supervisan lo que publican las autoridades).
+ * Devuelve solo los que no lo tenían ya por ser de esa región, para no mandarles el push dos veces.
+ */
+export async function avisarAlertaAAdmins(alertaId, autorId) {
+  const { rows } = await consulta(
+    `INSERT INTO notificaciones (usuario_id, alerta_id)
+     SELECT id, $1 FROM usuarios WHERE rol = 'administrador' AND activo AND id <> $2
+     ON CONFLICT (usuario_id, alerta_id) DO NOTHING
+     RETURNING usuario_id`,
+    [alertaId, autorId],
+  )
+  return rows.map((r) => r.usuario_id)
+}
+
+/** Avisos del panel (autoridad y administrador): alertas de otras cuentas y reportes nuevos. */
+export async function listarDePanel(usuarioId) {
+  const { rows } = await consulta(
+    `SELECT n.id, n.leida, n.creada_en,
+            a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.municipio, ra.nombre AS region_alerta,
+            rp.id AS reporte_id, rp.tipo AS tipo_reporte, rp.descripcion, rp.municipio AS municipio_reporte,
+            rr.nombre AS region_reporte, rp.estado
+     FROM notificaciones n
+     LEFT JOIN alertas a   ON a.id = n.alerta_id
+     LEFT JOIN regiones ra ON ra.id = a.region_id
+     LEFT JOIN reportes rp ON rp.id = n.reporte_id
+     LEFT JOIN regiones rr ON rr.id = rp.region_id
+     WHERE n.usuario_id = $1 AND (a.id IS NULL OR a.autoridad_id <> $1) AND (a.id IS NOT NULL OR rp.id IS NOT NULL)
+     ORDER BY n.creada_en DESC
+     LIMIT 50`,
+    [usuarioId],
+  )
+  return rows
+}
+
+export async function contarNoLeidasPanel(usuarioId) {
+  const { rows } = await consulta(
+    `SELECT COUNT(*)::int AS total FROM notificaciones n LEFT JOIN alertas a ON a.id = n.alerta_id
+     WHERE n.usuario_id = $1 AND NOT n.leida AND (a.id IS NULL OR a.autoridad_id <> $1)`,
+    [usuarioId],
+  )
+  return rows[0].total
+}

@@ -29,3 +29,17 @@ export const REGIONES_VECINAS = {
   'Sierra Sur': ['Costa', 'Istmo', 'Valles Centrales', 'Mixteca', 'Sierra Norte'],
   'Valles Centrales': ['Cañada', 'Sierra Norte', 'Sierra Sur', 'Mixteca'],
 }
+
+/** Municipio de la región cuya cabecera está más cerca de un punto (o null si no hay coordenadas). */
+export function municipioMasCercano(region, latitud, longitud) {
+  if (latitud == null || longitud == null || !MUNICIPIOS[region]) return null
+  let mejor = null
+  let menor = Infinity
+  for (const m of MUNICIPIOS[region]) {
+    const c = COORDENADAS[m]
+    if (!c) continue
+    const d = (c[0] - latitud) ** 2 + ((c[1] - longitud) * Math.cos((latitud * Math.PI) / 180)) ** 2
+    if (d < menor) { menor = d; mejor = m }
+  }
+  return mejor
+}

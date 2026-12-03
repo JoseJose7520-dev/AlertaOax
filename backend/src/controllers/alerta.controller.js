@@ -1,5 +1,6 @@
 import { enviarAvisoAlerta } from '../utils/correo.js'
-import { avisarAlertaPorPush } from '../utils/avisosPush.js'
+import { avisarAlertaAAdminsPorPush, avisarAlertaPorPush } from '../utils/avisosPush.js'
+import { avisarAlertaAAdmins } from '../models/notificacion.model.js'
 import { env } from '../config/env.js'
 import ErrorHttp from '../utils/ErrorHttp.js'
 import { buscarPorId } from '../models/usuario.model.js'
@@ -65,6 +66,14 @@ export async function publicar(req, res) {
     autoridadId: req.usuario.id, regionId: region.id, municipio, tipo, nivel, titulo, descripcion, vigenteHasta: vigente.toISOString(),
   })
   const alerta = await buscarAlerta(alertaId)
+
+  // El administrador recibe aviso de toda alerta que publiquen las autoridades (supervisión)
+  const admins = await avisarAlertaAAdmins(alertaId, req.usuario.id).catch((err) => {
+    console.error(`[aviso] No se pudo avisar al administrador de la alerta ${alertaId}:`, err.message)
+    return []
+  })
+  avisarAlertaAAdminsPorPush(alerta, admins)
+    .catch((err) => console.error(`[push] No se pudo avisar al administrador de la alerta ${alertaId}:`, err.message))
 
   // Notificación push a los celulares y navegadores de la región (en segundo plano)
   avisarAlertaPorPush(alerta, region.id)

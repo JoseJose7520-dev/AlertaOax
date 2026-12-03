@@ -27,3 +27,14 @@ export async function suscripcionesDeRegion(regionId) {
   )
   return rows
 }
+
+/** Suscripciones push de ciertas cuentas (por id). */
+export async function suscripcionesDeUsuarios(ids) {
+  if (!ids.length) return []
+  const { rows } = await consulta(
+    `SELECT s.endpoint, s.p256dh, s.auth FROM suscripciones_push s JOIN usuarios u ON u.id = s.usuario_id
+     WHERE s.usuario_id = ANY($1::int[]) AND u.activo`,
+    [ids],
+  )
+  return rows
+}

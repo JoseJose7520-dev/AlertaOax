@@ -1,18 +1,18 @@
 import { consulta } from '../config/db.js'
 
 const SELECT_REPORTE = `
-  SELECT rp.id, rp.tipo, rp.descripcion, rp.latitud::float AS latitud, rp.longitud::float AS longitud,
+  SELECT rp.id, rp.tipo, rp.municipio, rp.descripcion, rp.latitud::float AS latitud, rp.longitud::float AS longitud,
          rp.referencia, rp.estado, rp.nota_autoridad, rp.creado_en, rp.actualizado_en,
          r.nombre AS region, COALESCE(u.nombre, 'Cuenta eliminada') AS ciudadano, u.telefono AS telefono_ciudadano
   FROM reportes rp
   JOIN regiones r      ON r.id = rp.region_id
   LEFT JOIN usuarios u ON u.id = rp.usuario_id` // LEFT: si la persona borró su cuenta, el reporte se conserva anónimo
 
-export async function crearReporte({ usuarioId, regionId, tipo, descripcion, latitud, longitud, referencia }) {
+export async function crearReporte({ usuarioId, regionId, municipio = null, tipo, descripcion, latitud, longitud, referencia }) {
   const { rows } = await consulta(
-    `INSERT INTO reportes (usuario_id, region_id, tipo, descripcion, latitud, longitud, referencia)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [usuarioId, regionId, tipo, descripcion, latitud, longitud, referencia],
+    `INSERT INTO reportes (usuario_id, region_id, municipio, tipo, descripcion, latitud, longitud, referencia)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [usuarioId, regionId, municipio, tipo, descripcion, latitud, longitud, referencia],
   )
   return buscarReporte(rows[0].id)
 }
