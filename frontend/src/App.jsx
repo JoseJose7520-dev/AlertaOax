@@ -24,6 +24,7 @@ import RestablecerPassword from './pages/RestablecerPassword.jsx'
 import Usuarios from './pages/admin/Usuarios.jsx'
 import Seguridad from './pages/admin/Seguridad.jsx'
 import Perfil from './pages/Perfil.jsx'
+import BienvenidaApp from './components/BienvenidaApp.jsx'
 
 const MENU_AUTORIDAD = [
   { a: '/autoridad', texto: 'Publicar alerta', corto: 'Publicar', icono: 'megafono', exacta: true },
@@ -42,7 +43,7 @@ const MENU_ADMIN = [
 
 const RUTAS_CIUDADANO = /^\/(mapa|preparate|reportar|reportes|perfil|alertas\/.+)?$/
 
-/** Elementos presentes en todas las pantallas: franja 911, contacto rápido y aviso de cookies. */
+/** Elementos presentes en todas las pantallas: franja 911, aviso de instalar la app (y permiso de ubicación), contacto rápido y aviso de cookies. */
 function Globales() {
   const { usuario } = useAuth()
   const { pathname } = useLocation()
@@ -51,6 +52,7 @@ function Globales() {
   return (
     <>
       <Banda911 />
+      <BienvenidaApp />
       <BotonContacto elevado={elevado} />
       <AvisoCookies elevado={elevado} />
     </>

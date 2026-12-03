@@ -72,7 +72,8 @@ function BotonActivo({ u, esYo, alCambiar }) {
 }
 
 /** Región de la cuenta: el administrador la cambia aquí (en una autoridad define dónde publica y qué reportes atiende). */
-function SelectorRegionCuenta({ u, alCambiar }) {
+function SelectorRegionCuenta({ u, esYo, alCambiar }) {
+  const { actualizarUsuario } = useAuth()
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
   async function cambiar(e) {
@@ -81,6 +82,8 @@ function SelectorRegionCuenta({ u, alCambiar }) {
     setError('')
     try {
       const r = await api.patch(`/admin/users/${u.id}/region`, { region })
+      // Si es la propia cuenta, se actualiza la sesión: «Publicar alerta» muestra ya los municipios de la región nueva
+      if (esYo) api.get('/auth/me').then(({ usuario }) => actualizarUsuario(usuario)).catch(() => {})
       alCambiar(r.mensaje)
     } catch (err) {
       setError(err.message)
@@ -180,7 +183,7 @@ export default function Usuarios() {
                           </span>
                           {VALIDACION[u.estado_validacion] && <span className="ml-2 text-nota text-riesgo-medio-texto">(solicitud de autoridad {u.estado_validacion})</span>}
                         </td>
-                        <td className="px-4 py-3"><SelectorRegionCuenta u={u} alCambiar={(m) => { setExito(m); recargar() }} /></td>
+                        <td className="px-4 py-3"><SelectorRegionCuenta u={u} esYo={u.id === yo?.id} alCambiar={(m) => { setExito(m); recargar() }} /></td>
                         <td className="px-4 py-3 text-nota">{u.con_google ? 'Google' : 'Correo y contraseña'}</td>
                         <td className="px-4 py-3 text-nota text-tenue">{fechaCorta(u.creado_en)}</td>
                         <td className="px-4 py-3">
