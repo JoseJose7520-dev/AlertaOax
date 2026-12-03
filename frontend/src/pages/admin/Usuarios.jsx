@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useApi } from '../../hooks/useApi.js'
 import { api } from '../../services/api.js'
-import { fechaCorta } from '../../utils/catalogos.js'
+import { REGIONES, fechaCorta } from '../../utils/catalogos.js'
 import Aviso from '../../components/Aviso.jsx'
 import Cargando from '../../components/Cargando.jsx'
 import BotonRetirarAutoridad from '../../components/BotonRetirarAutoridad.jsx'
@@ -68,6 +68,35 @@ function BotonActivo({ u, esYo, alCambiar }) {
         <Aviso tipo="error">{error}</Aviso>
       </Confirmar>
     </>
+  )
+}
+
+/** Región de la cuenta: el administrador la cambia aquí (en una autoridad define dónde publica y qué reportes atiende). */
+function SelectorRegionCuenta({ u, alCambiar }) {
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState('')
+  async function cambiar(e) {
+    const region = e.target.value
+    setEnviando(true)
+    setError('')
+    try {
+      const r = await api.patch(`/admin/users/${u.id}/region`, { region })
+      alCambiar(r.mensaje)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+  return (
+    <span className="flex flex-col gap-1">
+      <select className="campo min-h-10 py-1.5 text-nota font-normal" value={u.region ?? ''} onChange={cambiar} disabled={enviando}
+        aria-label={`Región de ${u.nombre}`}>
+        {!u.region && <option value="">Sin región</option>}
+        {REGIONES.map((r) => <option key={r}>{r}</option>)}
+      </select>
+      {error && <span className="text-nota font-semibold text-riesgo-critico-texto">{error}</span>}
+    </span>
   )
 }
 
@@ -151,7 +180,7 @@ export default function Usuarios() {
                           </span>
                           {VALIDACION[u.estado_validacion] && <span className="ml-2 text-nota text-riesgo-medio-texto">(solicitud de autoridad {u.estado_validacion})</span>}
                         </td>
-                        <td className="px-4 py-3">{u.region ?? '—'}</td>
+                        <td className="px-4 py-3"><SelectorRegionCuenta u={u} alCambiar={(m) => { setExito(m); recargar() }} /></td>
                         <td className="px-4 py-3 text-nota">{u.con_google ? 'Google' : 'Correo y contraseña'}</td>
                         <td className="px-4 py-3 text-nota text-tenue">{fechaCorta(u.creado_en)}</td>
                         <td className="px-4 py-3">

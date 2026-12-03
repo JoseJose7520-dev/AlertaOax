@@ -7,7 +7,8 @@ import { env } from '../config/env.js'
 import { enviarResultadoAutoridad } from '../utils/correo.js'
 import { resumenAccesosFallidos } from '../models/seguridad.model.js'
 import { MOTIVOS } from '../utils/accesosFallidos.js'
-import { cambiarActivo, listarAutoridades, listarUsuarios, obtenerMetricas, retirarAutoridad, validarAutoridad } from '../models/admin.model.js'
+import { buscarRegionPorNombre } from '../models/region.model.js'
+import { cambiarActivo, cambiarRegion, listarAutoridades, listarUsuarios, obtenerMetricas, retirarAutoridad, validarAutoridad } from '../models/admin.model.js'
 
 const router = Router()
 router.use(verificarToken, verificarRol('administrador'))
@@ -39,6 +40,19 @@ router.patch('/users/:id/activo', asyncHandler(async (req, res) => {
       ? `La cuenta de ${usuario.nombre} está activa de nuevo.`
       : `La cuenta de ${usuario.nombre} quedó desactivada y se cerraron sus sesiones.`,
   })
+}))
+
+// PATCH /api/admin/users/:id/region   Body: { region: 'Costa' }
+// El administrador cambia la región de cualquier cuenta (también la suya). En una autoridad define
+// los municipios donde puede publicar y los reportes que atiende.
+router.patch('/users/:id/region', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
+  const region = await buscarRegionPorNombre(typeof req.body?.region === 'string' ? req.body.region.trim() : '')
+  if (!region) throw new ErrorHttp(400, 'Elige una región válida.')
+  const usuario = await cambiarRegion(id, region.id)
+  if (!usuario) throw new ErrorHttp(404, 'La cuenta no existe.')
+  res.json({ usuario, mensaje: `${usuario.nombre} ahora pertenece a la región ${usuario.region}.` })
 }))
 
 // GET /api/admin/metrics

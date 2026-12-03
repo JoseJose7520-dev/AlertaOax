@@ -135,3 +135,9 @@ export async function correosParaAviso(regionId, autorId) {
   )
   return rows.map((r) => r.correo)
 }
+
+/** Borra una alerta (solo el administrador). Sus notificaciones se borran en cascada. */
+export async function eliminarAlerta(id) {
+  const { rowCount } = await consulta('DELETE FROM alertas WHERE id = $1', [id])
+  return rowCount > 0
+}

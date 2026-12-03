@@ -19,6 +19,8 @@ const iniciales = (nombre = '') =>
 function DatosPersonales() {
   const { usuario, actualizarUsuario } = useAuth()
   const esCiudadano = usuario.rol === 'ciudadano'
+  // El ciudadano y el administrador eligen su región; la de una autoridad la cambia el administrador
+  const cambiaRegion = esCiudadano || usuario.rol === 'administrador'
   const [nombre, setNombre] = useState(usuario.nombre)
   const [telefono, setTelefono] = useState(usuario.telefono ?? '')
   const [region, setRegion] = useState(usuario.region ?? '')
@@ -29,15 +31,15 @@ function DatosPersonales() {
   const [exito, setExito] = useState('')
 
   useEffect(() => {
-    if (!esCiudadano) return
+    if (!cambiaRegion) return
     api.get('/regions').then((r) => setRegiones(r.regiones.map((x) => x.nombre))).catch(() => {})
-  }, [esCiudadano])
+  }, [cambiaRegion])
 
   // La regla del nombre (nombre y apellido, solo letras) se aplica al cambiarlo
   const errNombre = nombre.trim() === usuario.nombre ? '' : errorNombre(nombre)
   const errTelefono = telefono && !/^\d{10}$/.test(telefono) ? 'Escribe 10 dígitos, por ejemplo 9511234567.' : ''
   const sinCambios = nombre.trim() === usuario.nombre && telefono === (usuario.telefono ?? '') &&
-    (!esCiudadano || region === usuario.region)
+    (!cambiaRegion || region === usuario.region)
 
   function cancelar() {
     setNombre(usuario.nombre); setTelefono(usuario.telefono ?? ''); setRegion(usuario.region ?? '')
@@ -50,7 +52,7 @@ function DatosPersonales() {
     if (errNombre || errTelefono) return
     setGuardando(true)
     try {
-      const r = await api.patch('/auth/perfil', esCiudadano ? { nombre, telefono, region } : { nombre, telefono })
+      const r = await api.patch('/auth/perfil', cambiaRegion ? { nombre, telefono, region } : { nombre, telefono })
       actualizarUsuario(r.usuario)
       setNombre(r.usuario.nombre); setTelefono(r.usuario.telefono ?? '')
       setExito(r.mensaje)
@@ -76,9 +78,9 @@ function DatosPersonales() {
         ayuda="Solo lo ven las autoridades cuando atienden un reporte tuyo." />
       <Campo etiqueta="Correo electrónico" icono="correo" value={usuario.correo} readOnly disabled
         ayuda="Es el correo con el que entras; no se puede cambiar." />
-      {esCiudadano && (
+      {cambiaRegion && (
         <label className="etiqueta">
-          Región donde vives
+          {esCiudadano ? 'Región donde vives' : 'Región de tu cuenta'}
           <span className="relative">
             <Icono nombre="ubicacion" tam={20} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-tenue" />
             <select className="campo pl-11 font-normal" value={region} onChange={(e) => { setRegion(e.target.value); setExito('') }}>
@@ -352,7 +354,7 @@ function EliminarCuenta() {
         onConfirmar={confirmar}
         onCancelar={() => setAbierto(false)}
       >
-        <p>Se borrará la cuenta <strong>{usuario.correo}</strong> y no podrás recuperarla. Si después quieres usar AlertaOax, tendrás que registrarte de nuevo.</p>
+        <p>Se borrará la cuenta <strong>{usuario.correo}</strong> y no podrás recuperarla. Si después quieres usar AlertaOax, tendrás que registrarte de nuevo: con un mismo correo solo se puede volver a crear una cuenta <strong>3 veces</strong>.</p>
         {tiene ? (
           <Campo etiqueta="Escribe tu contraseña para confirmar" icono="candado" tipo="password" autoComplete="current-password"
             value={valor} onChange={(e) => setValor(e.target.value)} error={intento ? errValor : undefined} />

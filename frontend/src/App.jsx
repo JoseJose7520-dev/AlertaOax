@@ -37,6 +37,7 @@ const MENU_ADMIN = [
   { a: '/admin/seguridad', texto: 'Seguridad', icono: 'candado' },
   { a: '/autoridad', texto: 'Publicar alerta', corto: 'Publicar', icono: 'megafono' },
   { a: '/autoridad/alertas', texto: 'Alertas publicadas', corto: 'Alertas', icono: 'lista' },
+  { a: '/autoridad/reportes', texto: 'Reportes ciudadanos', corto: 'Reportes', icono: 'reporte' },
 ]
 
 const RUTAS_CIUDADANO = /^\/(mapa|preparate|reportar|reportes|perfil|alertas\/.+)?$/

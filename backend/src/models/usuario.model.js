@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { consulta, pool } from '../config/db.js'
 
 const SELECT_USUARIO = `
@@ -114,6 +115,15 @@ export async function contarAlertasPublicadas(id) {
  * En cascada se van: plan familiar y planes, mochila, notificaciones, códigos, enlaces de recuperación y solicitud de autoridad.
  * Los reportes quedan sin dueño (usuario_id NULL) para conservar el historial de Protección Civil.
  */
+/** Hash del correo (en minúsculas) con el que se cuentan las bajas sin guardar el correo. */
+export const hashCorreo = (correo) => crypto.createHash('sha256').update(String(correo).trim().toLowerCase()).digest('hex')
+
+/** Cuántas veces se eliminó una cuenta con este correo. */
+export async function vecesEliminado(correo) {
+  const { rows } = await consulta('SELECT veces FROM correos_eliminados WHERE correo_hash = $1', [hashCorreo(correo)])
+  return rows[0]?.veces ?? 0
+}
+
 export async function eliminarCuenta(id) {
   const cliente = await pool.connect()
   try {
@@ -122,7 +132,16 @@ export async function eliminarCuenta(id) {
     await cliente.query('UPDATE reportes SET usuario_id = NULL WHERE usuario_id = $1', [id])
     await cliente.query('UPDATE reportes SET atendido_por = NULL WHERE atendido_por = $1', [id])
     await cliente.query('UPDATE autoridades SET validada_por = NULL WHERE validada_por = $1', [id])
-    const { rowCount } = await cliente.query("DELETE FROM usuarios WHERE id = $1 AND rol <> 'administrador'", [id])
+    const { rows } = await cliente.query("DELETE FROM usuarios WHERE id = $1 AND rol <> 'administrador' RETURNING correo", [id])
+    // Se cuenta la baja de ese correo (solo su hash) para el límite de cuentas nuevas
+    if (rows[0]?.correo) {
+      await cliente.query(
+        `INSERT INTO correos_eliminados (correo_hash, veces) VALUES ($1, 1)
+         ON CONFLICT (correo_hash) DO UPDATE SET veces = correos_eliminados.veces + 1, ultima_baja = NOW()`,
+        [hashCorreo(rows[0].correo)],
+      )
+    }
+    const rowCount = rows.length
     await cliente.query('COMMIT')
     return rowCount > 0
   } catch (err) {
