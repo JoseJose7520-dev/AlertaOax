@@ -8,6 +8,22 @@ export const pushDisponible = () =>
 export const esIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent)
 export const instalada = () => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true
 
+/**
+ * Guarda el aviso «Instalar app» del navegador (Chrome, Edge, Android). Llega una sola vez y muy pronto,
+ * a veces antes de que cargue React; por eso se escucha aquí y se avisa con el evento «alertaoax-instalable».
+ */
+export function capturarInstalacion() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    window.__alertaoaxInstalar = e
+    window.dispatchEvent(new Event('alertaoax-instalable'))
+  })
+  window.addEventListener('appinstalled', () => {
+    window.__alertaoaxInstalar = null
+    window.dispatchEvent(new Event('alertaoax-instalable'))
+  })
+}
+
 /** Registra /sw.js (solo en producción: en desarrollo la caché estorbaría al programar). */
 export function registrarServiceWorker() {
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return

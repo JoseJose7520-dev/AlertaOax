@@ -21,14 +21,18 @@ function enHoras(horas) {
 }
 
 export default function PublicarAlerta() {
-  const { usuario } = useAuth()
+  const { usuario: sesion } = useAuth()
+  // La región se toma fresca del servidor: si el administrador la acaba de cambiar, se ve al instante
+  const yo = useApi('/auth/me')
+  const usuario = yo.datos?.usuario ?? sesion
   const esAdmin = usuario.rol === 'administrador'
   const inicial = { tipo: 'huracan', nivel: 'alto', municipio: '', titulo: '', descripcion: '', vigenteHasta: enHoras(12) }
   // Municipios que puede elegir: la autoridad, solo los de su región; el administrador, los de todo Oaxaca
   const catalogo = useApi('/regions/municipios')
   const municipios = useMemo(() => {
     const todos = catalogo.datos?.municipios ?? {}
-    if (esAdmin) return todos
+    // Solo los municipios de la región de la cuenta (autoridad y administrador); un administrador sin región, todos
+    if (esAdmin && !usuario.region) return todos
     return usuario.region && todos[usuario.region] ? { [usuario.region]: todos[usuario.region] } : {}
   }, [catalogo.datos, esAdmin, usuario.region])
   const regionDe = (m) => Object.keys(municipios).find((r) => municipios[r].includes(m)) ?? null
@@ -45,7 +49,7 @@ export default function PublicarAlerta() {
   function revisar(e) {
     e.preventDefault()
     setError('')
-    if (!regionDe(form.municipio)) return setError(esAdmin ? 'Elige el municipio afectado.' : `Elige el municipio afectado (de la región ${usuario.region}).`)
+    if (!regionDe(form.municipio)) return setError(usuario.region ? `Elige el municipio afectado (de la región ${usuario.region}).` : 'Elige el municipio afectado.')
     if (form.titulo.trim().length < 5) return setError('Escribe un título de al menos 5 caracteres.')
     if (form.descripcion.trim().length < 10) return setError('Escribe las indicaciones para la población (al menos 10 caracteres).')
     if (!form.vigenteHasta || new Date(form.vigenteHasta) <= new Date()) return setError('La vigencia debe ser una fecha futura.')
@@ -108,7 +112,9 @@ export default function PublicarAlerta() {
           <div className="flex-[1_1_260px]">
             <SelectorMunicipio municipios={municipios} valor={form.municipio}
               onCambio={(m) => { setForm((f) => ({ ...f, municipio: m })); setError('') }} />
-            {!esAdmin && <p className="mt-1 text-nota text-tenue">Solo puedes publicar para municipios de tu región: <strong>{usuario.region}</strong>.</p>}
+            {usuario.region
+              ? <p className="mt-1 text-nota text-tenue">Solo puedes publicar para municipios de la región de tu cuenta: <strong>{usuario.region}</strong>.{esAdmin && ' Cámbiala en Mi perfil o en Usuarios.'}</p>
+              : esAdmin && <p className="mt-1 text-nota text-tenue">Tu cuenta no tiene región: puedes publicar en todo Oaxaca.</p>}
             {catalogo.error && <p className="mt-1 text-nota font-semibold text-riesgo-critico-texto">{catalogo.error}</p>}
           </div>
         </div>
@@ -153,7 +159,7 @@ export default function PublicarAlerta() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="btn-principal">Revisar y publicar</button>
-          <span className="text-nota text-tenue">Se notificará a todas las personas registradas en <strong>{regionDe(form.municipio) ?? (esAdmin ? 'la región del municipio' : usuario.region)}</strong>{(form.nivel === 'critico' || form.nivel === 'alto') && <>, y por ser riesgo {form.nivel === 'critico' ? 'crítico' : 'alto'} también les llegará un aviso por correo</>}.</span>
+          <span className="text-nota text-tenue">Se notificará a todas las personas registradas en <strong>{regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'}</strong>{(form.nivel === 'critico' || form.nivel === 'alto') && <>, y por ser riesgo {form.nivel === 'critico' ? 'crítico' : 'alto'} también les llegará un aviso por correo</>}.</span>
         </div>
       </form>
 
@@ -168,7 +174,7 @@ export default function PublicarAlerta() {
           </span>
           <span className="text-texto leading-snug whitespace-pre-line text-tinta-suave">{form.descripcion || 'Indicaciones para la población.'}</span>
           <EscalaNivel nivel={form.nivel} />
-          <span className="text-nota text-tenue">{TIPOS_ALERTA[form.tipo]} · {form.municipio ? `${form.municipio}, ` : ''}Región {regionDe(form.municipio) ?? (esAdmin ? 'la región del municipio' : usuario.region)} · Vigente hasta {fechaCorta(form.vigenteHasta)}</span>
+          <span className="text-nota text-tenue">{TIPOS_ALERTA[form.tipo]} · {form.municipio ? `${form.municipio}, ` : ''}Región {regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'} · Vigente hasta {fechaCorta(form.vigenteHasta)}</span>
         </div>
       </aside>
 
@@ -182,7 +188,7 @@ export default function PublicarAlerta() {
         onCancelar={() => setConfirmando(false)}
       >
         <p>
-          Se enviará a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? (esAdmin ? 'la región del municipio' : usuario.region)}</strong> y no se puede deshacer.
+          Se enviará a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'}</strong> y no se puede deshacer.
         </p>
         <p><strong className="text-tinta">{form.titulo}</strong></p>
         <p>{TIPOS_ALERTA[form.tipo]} · {form.municipio} · Vigente hasta {fechaCorta(form.vigenteHasta)}</p>

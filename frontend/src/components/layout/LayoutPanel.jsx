@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { BotonAvisosPush } from '../AvisosPush.jsx'
 import BotonTema from '../BotonTema.jsx'
 import Icono from '../Icono.jsx'
 import Logo from '../Logo.jsx'
@@ -41,6 +42,7 @@ export default function LayoutPanel({ titulo, enlaces }) {
           <Link to={`${base}/perfil`} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-2 font-medium text-tinta no-underline hover:bg-hundido" title="Mi perfil">
             <Icono nombre="perfil" tam={24} /> <span className="hidden md:inline">{usuario?.nombre}</span><span className="sr-only md:hidden">Mi perfil</span>
           </Link>
+          <BotonAvisosPush />
           <BotonTema />
           <button type="button" onClick={cerrarSesion} className="btn-neutro min-h-11 text-nota">
             <Icono nombre="salir" tam={18} /> <span className="max-sm:sr-only">Salir</span>

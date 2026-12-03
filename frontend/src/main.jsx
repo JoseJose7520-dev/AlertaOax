@@ -5,9 +5,10 @@ import { AuthProvider } from './context/AuthContext.jsx'
 import { TemaProvider } from './context/TemaContext.jsx'
 import './index.css'
 import App from './App.jsx'
-import { registrarServiceWorker } from './services/push.js'
+import { capturarInstalacion, registrarServiceWorker } from './services/push.js'
 
 // PWA: la app se puede instalar, abre sin internet y recibe notificaciones push
+capturarInstalacion()
 registrarServiceWorker()
 
 createRoot(document.getElementById('root')).render(

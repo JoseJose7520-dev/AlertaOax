@@ -19,7 +19,7 @@ const texto = (v) => (typeof v === 'string' ? v.trim() : '')
 /**
  * POST /api/alerts/publish   (autoridad aprobada o administrador)
  * Body: { tipo, nivel, municipio, titulo, descripcion, vigenteHasta (ISO 8601) }
- * La región sale del municipio. Una autoridad solo publica para municipios de su propia región.
+ * La región sale del municipio. Autoridad y administrador publican solo para municipios de la región de su cuenta.
  */
 export async function publicar(req, res) {
   const tipo = texto(req.body?.tipo)
@@ -47,16 +47,17 @@ export async function publicar(req, res) {
   const region = await buscarRegionPorNombre(nombreRegion)
   if (!region) throw new ErrorHttp(400, 'La región de ese municipio no existe.')
 
-  // Una autoridad solo publica si el administrador ya la aprobó (se revisa en BD, no solo en el token)
-  // y solo para municipios de su propia región. El administrador puede publicar en cualquiera.
-  if (req.usuario.rol === 'autoridad') {
-    const autor = await buscarPorId(req.usuario.id)
-    if (!autor || autor.estado_validacion !== 'aprobada') {
-      throw new ErrorHttp(403, 'Tu cuenta de autoridad no está aprobada para publicar alertas.')
-    }
-    if (autor.region !== region.nombre) {
-      throw new ErrorHttp(403, `Solo puedes publicar alertas para municipios de tu región (${autor.region ?? 'sin región'}).`)
-    }
+  // Una autoridad solo publica si el administrador ya la aprobó (se revisa en BD, no solo en el token).
+  // Autoridad y administrador publican solo para municipios de la región de su cuenta; si el administrador
+  // cambia esa región (en «Usuarios» o en su perfil), desde ese momento publica en los municipios de la nueva.
+  // Un administrador sin región asignada puede publicar en todo Oaxaca.
+  const autor = await buscarPorId(req.usuario.id)
+  if (req.usuario.rol === 'autoridad' && (!autor || autor.estado_validacion !== 'aprobada')) {
+    throw new ErrorHttp(403, 'Tu cuenta de autoridad no está aprobada para publicar alertas.')
+  }
+  const exigeRegion = req.usuario.rol === 'autoridad' || Boolean(autor?.region)
+  if (exigeRegion && autor?.region !== region.nombre) {
+    throw new ErrorHttp(403, `Solo puedes publicar alertas para municipios de tu región (${autor?.region ?? 'sin región'}).`)
   }
 
   const { alertaId, notificados } = await publicarAlerta({
