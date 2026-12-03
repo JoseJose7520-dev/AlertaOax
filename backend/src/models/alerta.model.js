@@ -141,3 +141,13 @@ export async function eliminarAlerta(id) {
   const { rowCount } = await consulta('DELETE FROM alertas WHERE id = $1', [id])
   return rowCount > 0
 }
+
+/** Alertas vigentes de varias regiones (por nombre); con null, las de todo Oaxaca. */
+export async function listarActivasDeRegiones(nombres = null) {
+  if (!nombres) return listarActivas()
+  const { rows } = await consulta(
+    `${SELECT_ALERTA} WHERE a.vigente_hasta > NOW() AND r.nombre = ANY($1::text[]) ORDER BY ${ORDEN_NIVEL}, a.emitida_en DESC`,
+    [nombres],
+  )
+  return rows
+}

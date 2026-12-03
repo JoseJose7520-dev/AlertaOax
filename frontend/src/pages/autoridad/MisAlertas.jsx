@@ -80,7 +80,9 @@ export default function MisAlertas() {
   // «Mías»: las que publicó esta cuenta. «Todas»: las de todas las autoridades y del administrador en Oaxaca.
   // Desde el resumen del administrador llegan ?ambito=todas&filtro=vigentes&tipo=sismo&region=Costa
   const [params, setParams] = useSearchParams()
-  const [ambito, setAmbito] = useState(() => (params.get('ambito') === 'todas' ? 'todas' : 'mias'))
+  const miRegion = usuario?.region ?? null
+  // Administrador con región: por defecto ve las de su región; autoridad: las que publicó
+  const [ambito, setAmbito] = useState(() => (params.get('ambito') === 'todas' ? 'todas' : esAdmin && miRegion ? 'region' : 'mias'))
   const [aviso, setAviso] = useState({ tipo: 'info', texto: '' })
   const [filtro, setFiltro] = useState(() => (['vigentes', 'terminadas', 'todas'].includes(params.get('filtro')) ? params.get('filtro') : 'todas'))
   const tipoUrl = params.get('tipo')
@@ -117,7 +119,7 @@ export default function MisAlertas() {
   }
 
   const todas = (datos?.alertas ?? []).map((a) => ({ ...a, vigente: a.vigente && new Date(a.vigente_hasta).getTime() > ahora }))
-  const alertas = (ambito === 'mias' ? todas.filter((a) => a.es_mia) : todas)
+  const alertas = (ambito === 'mias' ? todas.filter((a) => a.es_mia) : ambito === 'region' ? todas.filter((a) => a.region === miRegion) : todas)
     .filter((a) => (!tipoUrl || a.tipo === tipoUrl) && (!regionUrl || a.region === regionUrl))
   const vigentes = alertas.filter((a) => a.vigente)
   const lista = filtro === 'vigentes' ? vigentes : filtro === 'terminadas' ? alertas.filter((a) => !a.vigente) : alertas
@@ -132,7 +134,7 @@ export default function MisAlertas() {
           : 'Las que publicaste y las que publicaron otras autoridades o el administrador en todo Oaxaca. Termina las tuyas si el riesgo pasó antes de lo previsto.'}
       </Encabezado>
       <Filtros etiqueta="Qué alertas ver" valor={ambito} onCambio={setAmbito}
-        opciones={[['mias', 'Publicadas por mí'], ['todas', 'Todas las de Oaxaca']]} />
+        opciones={[['mias', 'Publicadas por mí'], ...(miRegion ? [['region', `Mi región (${miRegion})`]] : []), ['todas', 'Todas las de Oaxaca']]} />
       {datos && (
         <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
           <Dato etiqueta="Vigentes ahora" valor={vigentes.length} icono="sirena" />

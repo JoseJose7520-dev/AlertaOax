@@ -157,7 +157,15 @@ export default function ReportesCiudadanos() {
   const [params] = useSearchParams()
   const [filtro, setFiltro] = useState(() => (FILTROS.some((f) => f.valor === params.get('estado')) ? params.get('estado') : ''))
   const [exito, setExito] = useState('')
-  const { datos, cargando, error, recargar } = useApi(`/reports${filtro ? `?estado=${filtro}` : ''}`)
+  // Administrador: por defecto los de la región de su cuenta; puede ver los de las 8 regiones (?todas=1 desde el resumen)
+  const esAdmin = usuario?.rol === 'administrador'
+  const [todas, setTodas] = useState(() => params.get('todas') === '1' || (esAdmin && !usuario?.region))
+  const consulta = new URLSearchParams()
+  if (filtro) consulta.set('estado', filtro)
+  if (esAdmin && todas) consulta.set('todas', '1')
+  consulta.set('region', usuario?.region ?? '') // recarga si cambia la región de la cuenta
+  const q = consulta.toString()
+  const { datos, cargando, error, recargar } = useApi(`/reports?${q}`)
   const [descargando, setDescargando] = useState(false)
   const [errorCsv, setErrorCsv] = useState('')
 
@@ -166,7 +174,7 @@ export default function ReportesCiudadanos() {
     setDescargando(true); setErrorCsv('')
     try {
       const hoy = new Date().toLocaleDateString('en-CA') // AAAA-MM-DD
-      await descargarArchivo(`/reports/export${filtro ? `?estado=${filtro}` : ''}`, `reportes-alertaoax-${hoy}${filtro ? `-${filtro}` : ''}.csv`)
+      await descargarArchivo(`/reports/export?${q}`, `reportes-alertaoax-${hoy}${filtro ? `-${filtro}` : ''}.csv`)
     } catch (err) {
       setErrorCsv(err.message)
     } finally {
@@ -177,8 +185,12 @@ export default function ReportesCiudadanos() {
   return (
     <section className="flex max-w-3xl flex-col gap-4">
       <Encabezado rotulo="Panel de autoridad" titulo="Reportes ciudadanos" icono="reporte">
-        Incidentes que reportó la población {usuario?.rol === 'administrador' ? 'de las 8 regiones' : 'de tu región'}. Deja una nota para que sepan qué se está haciendo.
+        Incidentes que reportó la población {esAdmin && todas ? 'de las 8 regiones' : `de ${usuario?.region ? `la región ${usuario.region}` : 'tu región'}`}. Deja una nota para que sepan qué se está haciendo.
       </Encabezado>
+      {esAdmin && usuario?.region && (
+        <Filtros etiqueta="Qué reportes ver" valor={todas ? 'todas' : 'region'} onCambio={(v) => { setTodas(v === 'todas'); setExito('') }}
+          opciones={[['region', `Mi región (${usuario.region})`], ['todas', 'Todo Oaxaca']]} />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Filtros etiqueta="Filtrar por estado" valor={filtro} onCambio={(v) => { setFiltro(v); setExito('') }} opciones={FILTROS.map((f) => [f.valor, f.texto])} />
         <button type="button" onClick={descargarCsv} disabled={descargando || !datos?.reportes.length} className="btn-neutro min-h-11 text-texto"

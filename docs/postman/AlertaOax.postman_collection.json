@@ -1967,6 +1967,47 @@
           ]
         },
         {
+          "name": "Mapa: alertas activas con epicentro y zona afectada",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/mapa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "mapa"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCiudadano}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Trae la lista de alertas\", () => pm.expect(j.alertas).to.be.an(\"array\"));",
+                  "pm.test(\"Cada alerta tiene epicentro y radios\", () => j.alertas.forEach((a) => { pm.expect(a.radios.rojo).to.be.below(a.radios.naranja); pm.expect(a.radios.naranja).to.be.below(a.radios.zonaAfectada); pm.expect(a.epicentro).to.have.property(\"latitud\"); }));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Detalle de la alerta",
           "request": {
             "method": "GET",

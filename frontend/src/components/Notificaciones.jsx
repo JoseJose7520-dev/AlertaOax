@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { api } from '../services/api.js'
 import { haceCuanto } from '../utils/catalogos.js'
@@ -11,7 +12,9 @@ import InsigniaNivel from './InsigniaNivel.jsx'
  * con contador de no leídos. Se actualiza sola cada 60 segundos.
  */
 export default function Notificaciones() {
-  const { datos, recargar } = useApi('/notifications', { intervalo: 60000 })
+  // Avisos de la región de la cuenta; la región va en la ruta para recargar al cambiarla en «Mi perfil»
+  const { usuario } = useAuth()
+  const { datos, recargar } = useApi(`/notifications?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 60000 })
   const [abierto, setAbierto] = useState(false)
   const caja = useRef(null)
 
@@ -63,7 +66,7 @@ export default function Notificaciones() {
             )}
           </div>
           {lista.length === 0 ? (
-            <p className="px-4 py-5 text-tenue">Aún no has recibido avisos. Te llegarán cuando se publique una alerta en tu región.</p>
+            <p className="px-4 py-5 text-tenue">Aún no has recibido avisos. Te llegarán cuando se publique una alerta en tu región ({usuario?.region}).</p>
           ) : (
             <ul className="max-h-[60dvh] overflow-y-auto">
               {lista.slice(0, 20).map((n) => (
