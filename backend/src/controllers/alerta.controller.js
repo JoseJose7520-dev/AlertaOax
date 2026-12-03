@@ -4,6 +4,7 @@ import { env } from '../config/env.js'
 import ErrorHttp from '../utils/ErrorHttp.js'
 import { buscarPorId } from '../models/usuario.model.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
+import { regionDeMunicipio } from '../utils/municipios.js'
 import {
   autorDeAlerta, buscarAlerta, correosParaAviso, finalizarAlerta, listarActivas, listarParaPanel, listarPorAutor, publicarAlerta,
 } from '../models/alerta.model.js'
@@ -17,7 +18,8 @@ const texto = (v) => (typeof v === 'string' ? v.trim() : '')
 
 /**
  * POST /api/alerts/publish   (autoridad aprobada o administrador)
- * Body: { tipo, nivel, region, titulo, descripcion, vigenteHasta (ISO 8601) }
+ * Body: { tipo, nivel, municipio, titulo, descripcion, vigenteHasta (ISO 8601) }
+ * La región sale del municipio. Una autoridad solo publica para municipios de su propia región.
  */
 export async function publicar(req, res) {
   const tipo = texto(req.body?.tipo)
@@ -39,19 +41,26 @@ export async function publicar(req, res) {
   }
   if (vigente.getTime() > ahora + MAX_DIAS_VIGENCIA * 864e5) throw new ErrorHttp(400, `La vigencia no puede pasar de ${MAX_DIAS_VIGENCIA} días.`)
 
-  const region = await buscarRegionPorNombre(texto(req.body?.region))
-  if (!region) throw new ErrorHttp(400, 'Elige una región válida.')
+  const municipio = texto(req.body?.municipio)
+  const nombreRegion = regionDeMunicipio(municipio)
+  if (!nombreRegion) throw new ErrorHttp(400, 'Elige un municipio de Oaxaca de la lista.')
+  const region = await buscarRegionPorNombre(nombreRegion)
+  if (!region) throw new ErrorHttp(400, 'La región de ese municipio no existe.')
 
   // Una autoridad solo publica si el administrador ya la aprobó (se revisa en BD, no solo en el token)
+  // y solo para municipios de su propia región. El administrador puede publicar en cualquiera.
   if (req.usuario.rol === 'autoridad') {
     const autor = await buscarPorId(req.usuario.id)
     if (!autor || autor.estado_validacion !== 'aprobada') {
       throw new ErrorHttp(403, 'Tu cuenta de autoridad no está aprobada para publicar alertas.')
     }
+    if (autor.region !== region.nombre) {
+      throw new ErrorHttp(403, `Solo puedes publicar alertas para municipios de tu región (${autor.region ?? 'sin región'}).`)
+    }
   }
 
   const { alertaId, notificados } = await publicarAlerta({
-    autoridadId: req.usuario.id, regionId: region.id, tipo, nivel, titulo, descripcion, vigenteHasta: vigente.toISOString(),
+    autoridadId: req.usuario.id, regionId: region.id, municipio, tipo, nivel, titulo, descripcion, vigenteHasta: vigente.toISOString(),
   })
   const alerta = await buscarAlerta(alertaId)
 

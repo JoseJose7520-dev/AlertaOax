@@ -40,7 +40,7 @@ function TarjetaPublicada({ a, onTerminar, puedeTerminar }) {
           </span>
           <span className="text-subtitulo font-bold">{a.titulo}</span>
           <span className="text-nota text-tenue">
-            {TIPOS_ALERTA[a.tipo]} · {a.region} · publicada {haceCuanto(a.emitida_en)} · {a.vigente ? `hasta ${fechaCorta(a.vigente_hasta)}` : `terminó ${fechaCorta(a.vigente_hasta)}`}
+            {TIPOS_ALERTA[a.tipo]} · {a.municipio ? `${a.municipio}, ` : ''}{a.region} · publicada {haceCuanto(a.emitida_en)} · {a.vigente ? `hasta ${fechaCorta(a.vigente_hasta)}` : `terminó ${fechaCorta(a.vigente_hasta)}`}
           </span>
           <span className="flex items-center gap-1.5 text-nota text-tinta-suave">
             <Icono nombre="escudo" tam={16} className="text-tenue" />
@@ -158,7 +158,7 @@ export default function MisAlertas() {
       >
         {terminando && (
           <>
-            <p><strong className="text-tinta">{terminando.titulo}</strong> · {terminando.region}</p>
+            <p><strong className="text-tinta">{terminando.titulo}</strong> · {terminando.municipio ? `${terminando.municipio}, ` : ''}{terminando.region}</p>
             <p>Dejará de mostrarse a la población de inmediato. Hazlo solo si el riesgo ya pasó.</p>
           </>
         )}

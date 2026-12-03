@@ -16,10 +16,10 @@ export default function Autoridades() {
     <section className="flex max-w-5xl flex-col gap-4">
       <Encabezado rotulo="Administración" titulo="Solicitudes de autoridad" icono="escudo"
         acciones={<Link to="/admin/usuarios" className="btn-neutro"><Icono nombre="usuarios" tam={20} /> Ver todas las cuentas</Link>}>
-        Antes de aprobar, confirma por teléfono o correo institucional que la persona trabaja donde dice.
+        Antes de aprobar, confirma por teléfono o correo institucional que la persona trabaja donde dice. Si una autoridad ya no debe publicar, usa «Retirar autoridad».
       </Encabezado>
       <Filtros etiqueta="Filtrar solicitudes" valor={filtro} onCambio={setFiltro}
-        opciones={[['pendiente', 'Pendientes'], ['aprobada', 'Aprobadas'], ['rechazada', 'Rechazadas'], ['', 'Todas']]} />
+        opciones={[['pendiente', 'Pendientes'], ['aprobada', 'Aprobadas'], ['rechazada', 'Rechazadas'], ['retirada', 'Retiradas'], ['', 'Todas']]} />
       <Aviso tipo={aviso.tipo}>{aviso.texto}</Aviso>
       {cargando && <Cargando />}
       <Aviso tipo="error">{error}</Aviso>

@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { useApi } from '../../hooks/useApi.js'
 import { api } from '../../services/api.js'
-import { ICONO_TIPO, NIVELES, ORDEN_NIVELES, REGIONES, TIPOS_ALERTA, fechaCorta } from '../../utils/catalogos.js'
+import { ICONO_TIPO, NIVELES, ORDEN_NIVELES, TIPOS_ALERTA, fechaCorta } from '../../utils/catalogos.js'
 import { EscalaNivel } from '../../components/TarjetaAlerta.jsx'
 import Aviso from '../../components/Aviso.jsx'
 import Confirmar from '../../components/Confirmar.jsx'
 import Icono from '../../components/Icono.jsx'
+import SelectorMunicipio from '../../components/SelectorMunicipio.jsx'
 
 /** La alerta debe durar al menos esto (el servidor aplica la misma regla). */
 const MIN_MINUTOS = 30
@@ -20,7 +22,16 @@ function enHoras(horas) {
 
 export default function PublicarAlerta() {
   const { usuario } = useAuth()
-  const inicial = { tipo: 'huracan', nivel: 'alto', region: usuario.region ?? 'Costa', titulo: '', descripcion: '', vigenteHasta: enHoras(12) }
+  const esAdmin = usuario.rol === 'administrador'
+  const inicial = { tipo: 'huracan', nivel: 'alto', municipio: '', titulo: '', descripcion: '', vigenteHasta: enHoras(12) }
+  // Municipios que puede elegir: la autoridad, solo los de su región; el administrador, los de todo Oaxaca
+  const catalogo = useApi('/regions/municipios')
+  const municipios = useMemo(() => {
+    const todos = catalogo.datos?.municipios ?? {}
+    if (esAdmin) return todos
+    return usuario.region && todos[usuario.region] ? { [usuario.region]: todos[usuario.region] } : {}
+  }, [catalogo.datos, esAdmin, usuario.region])
+  const regionDe = (m) => Object.keys(municipios).find((r) => municipios[r].includes(m)) ?? null
   const [form, setForm] = useState(inicial)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
@@ -34,6 +45,7 @@ export default function PublicarAlerta() {
   function revisar(e) {
     e.preventDefault()
     setError('')
+    if (!regionDe(form.municipio)) return setError(esAdmin ? 'Elige el municipio afectado.' : `Elige el municipio afectado (de la región ${usuario.region}).`)
     if (form.titulo.trim().length < 5) return setError('Escribe un título de al menos 5 caracteres.')
     if (form.descripcion.trim().length < 10) return setError('Escribe las indicaciones para la población (al menos 10 caracteres).')
     if (!form.vigenteHasta || new Date(form.vigenteHasta) <= new Date()) return setError('La vigencia debe ser una fecha futura.')
@@ -93,12 +105,12 @@ export default function PublicarAlerta() {
               {Object.entries(TIPOS_ALERTA).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
           </label>
-          <label className="etiqueta flex-[1_1_200px]">
-            Región afectada
-            <select className="campo font-normal" value={form.region} onChange={cambiar('region')}>
-              {REGIONES.map((r) => <option key={r}>{r}</option>)}
-            </select>
-          </label>
+          <div className="flex-[1_1_260px]">
+            <SelectorMunicipio municipios={municipios} valor={form.municipio}
+              onCambio={(m) => { setForm((f) => ({ ...f, municipio: m })); setError('') }} />
+            {!esAdmin && <p className="mt-1 text-nota text-tenue">Solo puedes publicar para municipios de tu región: <strong>{usuario.region}</strong>.</p>}
+            {catalogo.error && <p className="mt-1 text-nota font-semibold text-riesgo-critico-texto">{catalogo.error}</p>}
+          </div>
         </div>
 
         <fieldset className="flex flex-col gap-2">
@@ -141,7 +153,7 @@ export default function PublicarAlerta() {
 
         <div className="flex flex-wrap items-center gap-3">
           <button type="submit" className="btn-principal">Revisar y publicar</button>
-          <span className="text-nota text-tenue">Se notificará a todas las personas registradas en <strong>{form.region}</strong>{(form.nivel === 'critico' || form.nivel === 'alto') && <>, y por ser riesgo {form.nivel === 'critico' ? 'crítico' : 'alto'} también les llegará un aviso por correo</>}.</span>
+          <span className="text-nota text-tenue">Se notificará a todas las personas registradas en <strong>{regionDe(form.municipio) ?? (esAdmin ? 'la región del municipio' : usuario.region)}</strong>{(form.nivel === 'critico' || form.nivel === 'alto') && <>, y por ser riesgo {form.nivel === 'critico' ? 'crítico' : 'alto'} también les llegará un aviso por correo</>}.</span>
         </div>
       </form>
 
@@ -156,7 +168,7 @@ export default function PublicarAlerta() {
           </span>
           <span className="text-texto leading-snug whitespace-pre-line text-tinta-suave">{form.descripcion || 'Indicaciones para la población.'}</span>
           <EscalaNivel nivel={form.nivel} />
-          <span className="text-nota text-tenue">{TIPOS_ALERTA[form.tipo]} · Región {form.region} · Vigente hasta {fechaCorta(form.vigenteHasta)}</span>
+          <span className="text-nota text-tenue">{TIPOS_ALERTA[form.tipo]} · {form.municipio ? `${form.municipio}, ` : ''}Región {regionDe(form.municipio) ?? (esAdmin ? 'la región del municipio' : usuario.region)} · Vigente hasta {fechaCorta(form.vigenteHasta)}</span>
         </div>
       </aside>
 
@@ -170,10 +182,10 @@ export default function PublicarAlerta() {
         onCancelar={() => setConfirmando(false)}
       >
         <p>
-          Se enviará a <strong className="text-tinta">todas las personas registradas en {form.region}</strong> y no se puede deshacer.
+          Se enviará a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? (esAdmin ? 'la región del municipio' : usuario.region)}</strong> y no se puede deshacer.
         </p>
         <p><strong className="text-tinta">{form.titulo}</strong></p>
-        <p>{TIPOS_ALERTA[form.tipo]} · Vigente hasta {fechaCorta(form.vigenteHasta)}</p>
+        <p>{TIPOS_ALERTA[form.tipo]} · {form.municipio} · Vigente hasta {fechaCorta(form.vigenteHasta)}</p>
       </Confirmar>
     </div>
   )
