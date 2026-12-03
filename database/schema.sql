@@ -287,3 +287,11 @@ CREATE TABLE IF NOT EXISTS suscripciones_push (
     creado_en   TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_suscripciones_push_usuario ON suscripciones_push (usuario_id);
+
+-- Observaciones de la revisión final:
+-- 1) La alerta se publica para un municipio (la región sale de ese municipio).
+ALTER TABLE alertas ADD COLUMN IF NOT EXISTS municipio VARCHAR(120);
+-- 2) El administrador puede retirar la acreditación de autoridad a una cuenta aprobada.
+ALTER TABLE autoridades DROP CONSTRAINT IF EXISTS autoridades_estado_validacion_check;
+ALTER TABLE autoridades ADD CONSTRAINT autoridades_estado_validacion_check
+  CHECK (estado_validacion IN ('pendiente', 'aprobada', 'rechazada', 'retirada'));

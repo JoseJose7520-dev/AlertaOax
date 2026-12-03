@@ -6,6 +6,7 @@ import { api } from '../../services/api.js'
 import { fechaCorta } from '../../utils/catalogos.js'
 import Aviso from '../../components/Aviso.jsx'
 import Cargando from '../../components/Cargando.jsx'
+import BotonRetirarAutoridad from '../../components/BotonRetirarAutoridad.jsx'
 import Confirmar from '../../components/Confirmar.jsx'
 import Encabezado, { Filtros } from '../../components/Encabezado.jsx'
 import Icono from '../../components/Icono.jsx'
@@ -15,7 +16,7 @@ const ROL = {
   autoridad: { texto: 'Autoridad', clases: 'bg-riesgo-bajo-fondo text-ok-texto', icono: 'escudo' },
   administrador: { texto: 'Administrador', clases: 'bg-acento-claro text-acento dark:text-acento-fuerte', icono: 'escudo' },
 }
-const VALIDACION = { pendiente: 'pendiente', rechazada: 'rechazada' }
+const VALIDACION = { pendiente: 'pendiente', rechazada: 'rechazada', retirada: 'retirada' }
 
 /** Botón Activar/Desactivar de una fila. Siempre pide confirmación (AO-424). */
 function BotonActivo({ u, esYo, alCambiar }) {
@@ -96,7 +97,7 @@ export default function Usuarios() {
   return (
     <section className="flex max-w-6xl flex-col gap-4">
       <Encabezado rotulo="Administración" titulo="Usuarios" icono="usuarios">
-        Todas las cuentas registradas en AlertaOax. Desde aquí puedes desactivar o volver a activar una cuenta; las autoridades se aprueban en «Autoridades».
+        Todas las cuentas registradas en AlertaOax. Desde aquí puedes desactivar o volver a activar una cuenta y retirar el permiso a una autoridad; las solicitudes nuevas se aprueban en «Autoridades».
       </Encabezado>
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative min-w-[16rem] flex-1">
@@ -159,6 +160,7 @@ export default function Usuarios() {
                               {u.activo ? 'Activa' : 'Desactivada'}
                             </span>
                             <BotonActivo u={u} esYo={u.id === yo?.id} alCambiar={(m) => { setExito(m); recargar() }} />
+                            {u.rol === 'autoridad' && <BotonRetirarAutoridad persona={u} alRetirar={(m) => { setExito(m); recargar() }} />}
                           </span>
                         </td>
                       </tr>

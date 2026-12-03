@@ -1645,7 +1645,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tipo\": \"inundacion\",\n  \"nivel\": \"alto\",\n  \"region\": \"Valles Centrales\",\n  \"titulo\": \"Lluvias intensas en la región\",\n  \"descripcion\": \"Evite cruzar cauces y diríjase al albergue más cercano.\",\n  \"vigenteHasta\": \"{{vigenteHasta}}\"\n}",
+              "raw": "{\n  \"tipo\": \"inundacion\",\n  \"nivel\": \"alto\",\n  \"municipio\": \"Oaxaca de Juárez\",\n  \"titulo\": \"Lluvias intensas en la región\",\n  \"descripcion\": \"Evite cruzar cauces y diríjase al albergue más cercano.\",\n  \"vigenteHasta\": \"{{vigenteHasta}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1689,6 +1689,110 @@
           ]
         },
         {
+          "name": "Autoridad publica en un municipio de otra región (debe fallar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "publish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"inundacion\",\n  \"nivel\": \"alto\",\n  \"municipio\": \"Salina Cruz\",\n  \"titulo\": \"Lluvias intensas en la región\",\n  \"descripcion\": \"Evite cruzar cauces y diríjase al albergue más cercano.\",\n  \"vigenteHasta\": \"{{vigenteHasta}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutoridad}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 403 - solo su región\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Municipio que no existe (debe fallar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/alerts/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "alerts",
+                "publish"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"inundacion\",\n  \"nivel\": \"alto\",\n  \"municipio\": \"Ciudad Inventada\",\n  \"titulo\": \"Lluvias intensas en la región\",\n  \"descripcion\": \"Evite cruzar cauces y diríjase al albergue más cercano.\",\n  \"vigenteHasta\": \"{{vigenteHasta}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenAutoridad}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Publicar con vigencia vencida (debe fallar)",
           "request": {
             "method": "POST",
@@ -1710,7 +1814,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tipo\": \"sismo\",\n  \"nivel\": \"medio\",\n  \"region\": \"Valles Centrales\",\n  \"titulo\": \"Prueba vigencia\",\n  \"descripcion\": \"Esta alerta no debe guardarse.\",\n  \"vigenteHasta\": \"2020-01-01T00:00:00Z\"\n}",
+              "raw": "{\n  \"tipo\": \"sismo\",\n  \"nivel\": \"medio\",\n  \"municipio\": \"Oaxaca de Juárez\",\n  \"titulo\": \"Prueba vigencia\",\n  \"descripcion\": \"Esta alerta no debe guardarse.\",\n  \"vigenteHasta\": \"2020-01-01T00:00:00Z\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1762,7 +1866,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tipo\": \"sismo\",\n  \"nivel\": \"medio\",\n  \"region\": \"Valles Centrales\",\n  \"titulo\": \"No permitido\",\n  \"descripcion\": \"Un ciudadano no puede publicar.\",\n  \"vigenteHasta\": \"{{vigenteHasta}}\"\n}",
+              "raw": "{\n  \"tipo\": \"sismo\",\n  \"nivel\": \"medio\",\n  \"municipio\": \"Oaxaca de Juárez\",\n  \"titulo\": \"No permitido\",\n  \"descripcion\": \"Un ciudadano no puede publicar.\",\n  \"vigenteHasta\": \"{{vigenteHasta}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

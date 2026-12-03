@@ -11,7 +11,7 @@ const TIPO = { sismo: 'Sismo', huracan: 'Huracán', inundacion: 'Inundación', d
 export async function avisarAlertaPorPush(alerta, regionId) {
   const suscripciones = await suscripcionesDeRegion(regionId)
   const datos = {
-    titulo: `${TIPO[alerta.tipo] ?? 'Alerta'} · ${NIVEL[alerta.nivel] ?? ''} · ${alerta.region}`,
+    titulo: `${TIPO[alerta.tipo] ?? 'Alerta'} · ${NIVEL[alerta.nivel] ?? ''} · ${alerta.municipio ? `${alerta.municipio}, ` : ''}${alerta.region}`,
     cuerpo: `${alerta.titulo}\n${String(alerta.descripcion ?? '').slice(0, 160)}`,
     url: `/alertas/${alerta.id}`,
     id: alerta.id,

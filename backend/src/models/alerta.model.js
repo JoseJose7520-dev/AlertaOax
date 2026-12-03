@@ -2,7 +2,7 @@ import { consulta, pool } from '../config/db.js'
 
 const SELECT_ALERTA = `
   SELECT a.id, a.tipo, a.nivel, a.titulo, a.descripcion, a.emitida_en, a.vigente_hasta,
-         r.nombre AS region,
+         r.nombre AS region, a.municipio,
          u.nombre AS autor,
          COALESCE(au.institucion, 'Administración AlertaOax') AS institucion,
          (a.vigente_hasta > NOW()) AS vigente
@@ -18,14 +18,14 @@ const ORDEN_NIVEL = `CASE a.nivel WHEN 'critico' THEN 1 WHEN 'alto' THEN 2 WHEN 
  * Publica una alerta y genera, en la MISMA transacción, una notificación para cada
  * usuario activo de la región. Si algo falla, no queda ni la alerta ni las notificaciones.
  */
-export async function publicarAlerta({ autoridadId, regionId, tipo, nivel, titulo, descripcion, vigenteHasta }) {
+export async function publicarAlerta({ autoridadId, regionId, municipio = null, tipo, nivel, titulo, descripcion, vigenteHasta }) {
   const cliente = await pool.connect()
   try {
     await cliente.query('BEGIN')
     const { rows } = await cliente.query(
-      `INSERT INTO alertas (autoridad_id, region_id, tipo, nivel, titulo, descripcion, vigente_hasta)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [autoridadId, regionId, tipo, nivel, titulo, descripcion, vigenteHasta],
+      `INSERT INTO alertas (autoridad_id, region_id, municipio, tipo, nivel, titulo, descripcion, vigente_hasta)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [autoridadId, regionId, municipio, tipo, nivel, titulo, descripcion, vigenteHasta],
     )
     const alertaId = rows[0].id
     const notif = await cliente.query(
@@ -65,7 +65,7 @@ export async function buscarAlerta(id) {
 export async function listarPorAutor(autoridadId) {
   const { rows } = await consulta(
     `SELECT a.id, a.tipo, a.nivel, a.titulo, a.emitida_en, a.vigente_hasta,
-            r.nombre AS region,
+            r.nombre AS region, a.municipio,
             (a.vigente_hasta > NOW()) AS vigente,
             (SELECT COUNT(*)::int FROM notificaciones n WHERE n.alerta_id = a.id) AS notificados
      FROM alertas a
@@ -91,7 +91,7 @@ export async function listarParaPanel(regionId = null) {
   }
   const { rows } = await consulta(
     `SELECT a.id, a.tipo, a.nivel, a.titulo, a.emitida_en, a.vigente_hasta, a.autoridad_id,
-            r.nombre AS region,
+            r.nombre AS region, a.municipio,
             u.nombre AS autor, u.rol AS rol_autor,
             COALESCE(au.institucion, 'Administración AlertaOax') AS institucion,
             (a.vigente_hasta > NOW()) AS vigente,

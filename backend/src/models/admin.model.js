@@ -86,6 +86,38 @@ export async function validarAutoridad(usuarioId, decision, adminId) {
   }
 }
 
+/**
+ * Retira la acreditación a una autoridad aprobada: deja de poder publicar alertas y atender reportes,
+ * y su cuenta sigue activa como ciudadano. Sus sesiones de autoridad dejan de servir de inmediato
+ * (verificarToken toma el rol de la base). Devuelve { nombre } o null si no era una autoridad aprobada.
+ */
+export async function retirarAutoridad(usuarioId, adminId) {
+  const cliente = await pool.connect()
+  try {
+    await cliente.query('BEGIN')
+    const { rowCount } = await cliente.query(
+      `UPDATE autoridades SET estado_validacion = 'retirada', validada_por = $2, validada_en = NOW()
+       WHERE usuario_id = $1 AND estado_validacion = 'aprobada'`,
+      [usuarioId, adminId],
+    )
+    if (!rowCount) {
+      await cliente.query('ROLLBACK')
+      return null
+    }
+    const { rows } = await cliente.query(
+      "UPDATE usuarios SET rol = 'ciudadano' WHERE id = $1 AND rol = 'autoridad' RETURNING nombre",
+      [usuarioId],
+    )
+    await cliente.query('COMMIT')
+    return rows[0] ?? { nombre: '' }
+  } catch (err) {
+    await cliente.query('ROLLBACK')
+    throw err
+  } finally {
+    cliente.release()
+  }
+}
+
 /** Listado de usuarios para el administrador, con búsqueda por nombre o correo y filtro por rol. */
 export async function listarUsuarios({ rol = null, buscar = '', pagina = 1, porPagina = 20 }) {
   const params = []

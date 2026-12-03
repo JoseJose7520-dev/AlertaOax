@@ -36,7 +36,7 @@ export function AlertaDestacada({ alerta }) {
         <span className={`icono-caja size-14 ${n.clases.fondo} ${n.clases.texto}`}><Icono nombre={ICONO_TIPO[alerta.tipo]} tam={32} /></span>
         <div className="min-w-0">
           <h1 id={`alerta-${alerta.id}`} className="text-titular font-bold">{alerta.titulo}</h1>
-          <p className="mt-1 text-nota font-semibold text-tenue">{TIPOS_ALERTA[alerta.tipo]} · Región {alerta.region}</p>
+          <p className="mt-1 text-nota font-semibold text-tenue">{TIPOS_ALERTA[alerta.tipo]} · {alerta.municipio ? `${alerta.municipio}, ` : ''}Región {alerta.region}</p>
         </div>
       </div>
       <p className="line-clamp-3 leading-relaxed text-tinta-suave">{alerta.descripcion}</p>
@@ -74,7 +74,7 @@ export function AlertaCompacta({ alerta }) {
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <InsigniaNivel nivel={alerta.nivel} className="self-start" />
         <span className="font-semibold">{alerta.titulo}</span>
-        <span className="text-nota text-tenue">{alerta.region} · {haceCuanto(alerta.emitida_en)}</span>
+        <span className="text-nota text-tenue">{alerta.municipio ? `${alerta.municipio} · ` : ''}{alerta.region} · {haceCuanto(alerta.emitida_en)}</span>
       </span>
       <Icono nombre="derecha" tam={20} className="text-tenue transition group-hover:translate-x-0.5" />
     </Link>

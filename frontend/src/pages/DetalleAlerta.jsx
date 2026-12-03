@@ -49,7 +49,7 @@ export default function DetalleAlerta() {
           <span className={`icono-caja size-14 ${n.clases.fondo} ${n.clases.texto}`}><Icono nombre={ICONO_TIPO[a.tipo]} tam={32} /></span>
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-titular font-bold">{a.titulo}</h1>
-            <p className="text-tenue">{TIPOS_ALERTA[a.tipo]} · Región {a.region}</p>
+            <p className="text-tenue">{TIPOS_ALERTA[a.tipo]} · {a.municipio ? `${a.municipio}, ` : ''}Región {a.region}</p>
           </div>
         </div>
         <EscalaNivel nivel={a.nivel} />

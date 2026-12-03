@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../services/api.js'
 import { fechaCorta, haceCuanto } from '../utils/catalogos.js'
+import BotonRetirarAutoridad from './BotonRetirarAutoridad.jsx'
 import Confirmar from './Confirmar.jsx'
 import Icono from './Icono.jsx'
 
@@ -8,12 +9,13 @@ const ESTADO = {
   pendiente: { texto: 'Pendiente', icono: 'reloj', clases: 'bg-riesgo-medio-fondo text-riesgo-medio-texto' },
   aprobada: { texto: 'Aprobada', icono: 'ok', clases: 'bg-riesgo-bajo-fondo text-ok-texto' },
   rechazada: { texto: 'Rechazada', icono: 'cerrar', clases: 'bg-hundido text-tinta-suave' },
+  retirada: { texto: 'Permiso retirado', icono: 'bloquear', clases: 'bg-riesgo-critico-fondo text-riesgo-critico-texto' },
 }
 
 const iniciales = (n = '') => n.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
 
 /**
- * Solicitudes de cuenta de autoridad con Aprobar / Rechazar.
+ * Solicitudes de cuenta de autoridad con Aprobar / Rechazar, y Retirar el permiso a las ya aprobadas.
  * Cada decisión pide confirmación en un diálogo; al terminar avisa con `onDecidido(mensaje)`.
  */
 export default function ListaSolicitudes({ autoridades, onDecidido, onError }) {
@@ -57,10 +59,13 @@ export default function ListaSolicitudes({ autoridades, onDecidido, onError }) {
                 </div>
               </div>
               <div className="flex gap-2 md:shrink-0">
-                {a.estado_validacion !== 'rechazada' && (
+                {a.estado_validacion === 'pendiente' && (
                   <button type="button" onClick={() => setPendiente({ a, decision: 'rechazada' })} className="btn-neutro min-h-11 flex-1 text-nota md:flex-none">
                     <Icono nombre="cerrar" tam={18} peso="bold" /> Rechazar
                   </button>
+                )}
+                {a.estado_validacion === 'aprobada' && (
+                  <BotonRetirarAutoridad persona={a} className="flex-1 md:flex-none" alRetirar={(m) => onDecidido?.(m)} />
                 )}
                 {a.estado_validacion !== 'aprobada' && (
                   <button type="button" onClick={() => setPendiente({ a, decision: 'aprobada' })} className="btn-principal min-h-11 flex-1 text-nota md:flex-none">
