@@ -102,7 +102,7 @@ export default function Notificaciones() {
                     <span className="flex items-center gap-2">
                       {n.titulo_aviso
                         ? <span className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte"><Icono nombre={n.tipo_aviso?.startsWith('reporte') ? 'reporte' : 'info'} tam={13} /> {n.tipo_aviso?.startsWith('reporte') ? 'Tu reporte' : 'Tu cuenta'}</span>
-                        : <><InsigniaNivel nivel={n.nivel} />{n.actualizada_en && n.vigente && <span className="text-nota font-bold text-acento dark:text-acento-fuerte">Actualizada</span>}{!n.vigente && <span className="text-nota text-tenue">Terminó</span>}</>}
+                        : <><InsigniaNivel nivel={n.nivel} />{!n.vigente && <span className="text-nota text-tenue">Terminó</span>}</>}
                       {!n.leida && <span className="ml-auto size-2.5 rounded-full bg-acento" aria-label="Sin leer" />}
                     </span>
                     <span className={n.leida ? '' : 'font-bold'}>{n.titulo_aviso ?? n.titulo}</span>

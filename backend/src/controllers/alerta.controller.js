@@ -8,7 +8,7 @@ import { buscarRegionPorNombre } from '../models/region.model.js'
 import { CENTRO_REGION, COORDENADAS, REGIONES_VECINAS, regionDeMunicipio } from '../utils/municipios.js'
 import { radiosAlerta } from '../utils/zonasAlerta.js'
 import {
-  autorDeAlerta, buscarAlerta, buscarAlertaCompleta, correosParaAviso, editarAlerta, eliminarAlerta, finalizarAlerta, listarActivas, listarActivasDeRegiones, listarParaPanel, listarPorAutor, publicarAlerta,
+  buscarAlerta, buscarAlertaCompleta, correosParaAviso, editarAlerta, eliminarAlerta, finalizarAlerta, listarActivas, listarActivasDeRegiones, listarParaPanel, listarPorAutor, publicarAlerta,
 } from '../models/alerta.model.js'
 
 export const TIPOS = ['sismo', 'huracan', 'inundacion', 'deslizamiento', 'otro']
@@ -146,10 +146,15 @@ export async function panel(req, res) {
 export async function finalizar(req, res) {
   const id = Number(req.params.id)
   if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
-  const autor = await autorDeAlerta(id)
-  if (!autor) throw new ErrorHttp(404, 'La alerta no existe.')
-  if (req.usuario.rol !== 'administrador' && autor !== req.usuario.id) {
-    throw new ErrorHttp(403, 'Solo quien publicó la alerta puede finalizarla.')
+  const alerta = await buscarAlertaCompleta(id)
+  if (!alerta) throw new ErrorHttp(404, 'La alerta no existe.')
+  if (req.usuario.rol !== 'administrador') {
+    if (alerta.autoridad_id !== req.usuario.id) throw new ErrorHttp(403, 'Solo quien publicó la alerta puede finalizarla.')
+    // Si la autoridad se cambió de región, las alertas de la región anterior quedan a cargo del administrador
+    const cuenta = await buscarPorId(req.usuario.id)
+    if (cuenta?.region !== alerta.region) {
+      throw new ErrorHttp(403, `Esta alerta es de ${alerta.region} y ahora trabajas en ${cuenta?.region ?? 'otra región'}. Pídele al administrador que la termine.`)
+    }
   }
   if (!(await finalizarAlerta(id))) throw new ErrorHttp(409, 'La alerta ya no estaba vigente.')
   res.json({ mensaje: 'Alerta finalizada.' })
@@ -162,7 +167,8 @@ const NOMBRE_TIPO = { sismo: 'Sismo', huracan: 'Huracán', inundacion: 'Inundaci
  * PATCH /api/alerts/:id   (su autor, o un administrador)
  * Body: { tipo, nivel, municipio, titulo, descripcion, vigenteHasta } — los mismos campos que al publicar.
  * Sirve para bajar (o subir) el nivel cuando cambia el riesgo, corregir indicaciones o ajustar la vigencia.
- * Solo alertas vigentes; el municipio debe seguir en la misma región. Se vuelve a avisar a la región.
+ * Solo alertas vigentes; el municipio debe seguir en la misma región. La alerta se vuelve a enviar a la región
+ * como cualquier alerta (con sus datos nuevos), no como «alerta editada».
  */
 export async function editar(req, res) {
   const id = Number(req.params.id)
@@ -175,6 +181,10 @@ export async function editar(req, res) {
 
   const autor = await buscarPorId(req.usuario.id)
   if (!esAdmin && autor?.estado_validacion !== 'aprobada') throw new ErrorHttp(403, 'Tu cuenta de autoridad no está aprobada para editar alertas.')
+  // Una autoridad solo maneja alertas de la región donde trabaja ahora (si se cambió, las anteriores las ve el administrador)
+  if (!esAdmin && autor?.region !== antes.region) {
+    throw new ErrorHttp(403, `Esta alerta es de ${antes.region} y ahora trabajas en ${autor?.region ?? 'otra región'}. Solo puedes editar alertas de tu región.`)
+  }
   // Un administrador con región solo edita alertas de su región (igual que al publicar)
   if (esAdmin && autor?.region && autor.region !== antes.region) {
     throw new ErrorHttp(403, `Solo puedes editar alertas de tu región (${autor.region}).`)
@@ -203,11 +213,11 @@ export async function editar(req, res) {
   const resumen = cambios.join(' · ')
 
   // Primero el push a la región (al instante); luego el aviso al administrador
-  avisarAlertaPorPush(alerta, antes.region_id, { actualizada: true, cambios: resumen })
+  avisarAlertaPorPush(alerta, antes.region_id, { reenviar: true })
     .then(({ entregados, total }) => console.log(`[push] Alerta ${id} actualizada: ${entregados} de ${total} aviso(s) entregados.`))
     .catch((err) => console.error(`[push] No se pudo avisar la actualización de la alerta ${id}:`, err.message))
   const admins = await avisarAlertaAAdmins(id, req.usuario.id, true).catch(() => [])
-  avisarAlertaAAdminsPorPush(alerta, admins, { actualizada: true, cambios: resumen }).catch(() => {})
+  avisarAlertaAAdminsPorPush(alerta, admins, { reenviar: true }).catch(() => {})
 
   // Si sube a riesgo alto o crítico, también por correo (como al publicar)
   let avisosCorreo = 0
@@ -219,7 +229,7 @@ export async function editar(req, res) {
       .catch((err) => console.error(`[correo] No se pudo avisar la actualización de la alerta ${id}:`, err.message))
   }
   const extra = avisosCorreo ? ` y por correo a ${avisosCorreo}` : ''
-  res.json({ alerta, notificados, cambios, avisosCorreo, mensaje: `Alerta actualizada (${resumen}). Se avisó de nuevo a ${notificados} persona(s)${extra}.` })
+  res.json({ alerta, notificados, cambios, avisosCorreo, mensaje: `Alerta guardada (${resumen}). Se volvió a enviar con sus datos nuevos a ${notificados} persona(s)${extra}.` })
 }
 
 /**

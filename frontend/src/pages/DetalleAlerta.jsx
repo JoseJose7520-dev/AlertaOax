@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useApi } from '../hooks/useApi.js'
-import { ICONO_TIPO, NIVELES, TIPOS_ALERTA, fechaCorta, haceCuanto } from '../utils/catalogos.js'
+import { ICONO_TIPO, NIVELES, TIPOS_ALERTA, fechaCorta } from '../utils/catalogos.js'
 import { EscalaNivel } from '../components/TarjetaAlerta.jsx'
 import { QUE_HACER } from '../utils/indicaciones.js'
 import Aviso from '../components/Aviso.jsx'
@@ -50,7 +50,6 @@ export default function DetalleAlerta() {
           <div className="flex min-w-0 flex-col gap-1">
             <h1 className="text-titular font-bold">{a.titulo}</h1>
             <p className="text-tenue">{TIPOS_ALERTA[a.tipo]} · {a.municipio ? `${a.municipio}, ` : ''}Región {a.region}</p>
-            {a.actualizada_en && <p className="self-start rounded-full bg-acento-claro px-2.5 py-0.5 text-nota font-bold text-acento dark:text-acento-fuerte">Actualizada {haceCuanto(a.actualizada_en)}</p>}
           </div>
         </div>
         <EscalaNivel nivel={a.nivel} />

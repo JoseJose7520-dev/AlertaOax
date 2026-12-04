@@ -115,7 +115,7 @@ export default function NotificacionesPanel() {
                           ? <span className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte"><Icono nombre={n.tipo_aviso === 'solicitud_nueva' ? 'escudo' : 'info'} tam={13} /> {n.tipo_aviso === 'solicitud_nueva' ? 'Solicitud de autoridad' : 'Tu cuenta'}</span>
                           : esReporte
                           ? <span className="inline-flex items-center gap-1 rounded-full bg-riesgo-alto-fondo px-2 py-0.5 text-mini font-bold text-riesgo-alto-texto"><Icono nombre="reporte" tam={13} /> Reporte ciudadano</span>
-                          : <><span className="rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte">{n.actualizada_en ? 'Alerta actualizada' : 'Alerta publicada'}</span><InsigniaNivel nivel={n.nivel} /></>}
+                          : <><span className="rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte">Alerta publicada</span><InsigniaNivel nivel={n.nivel} /></>}
                         {!n.leida && <span className="ml-auto size-2.5 rounded-full bg-acento" aria-label="Sin leer" />}
                       </span>
                       <span className={n.leida ? '' : 'font-bold'}>

@@ -30,7 +30,7 @@ export function AlertaDestacada({ alerta }) {
         <p className={`flex items-center gap-2 rounded-full px-3 py-1 text-nota font-bold ${n.clases.fondo} ${n.clases.texto}`}>
           <Icono nombre={critica ? 'critico' : 'alerta'} tam={18} peso="fill" /> {n.texto}
         </p>
-        <span className="rotulo text-tenue">{alerta.actualizada_en ? `Actualizada ${haceCuanto(alerta.actualizada_en)}` : haceCuanto(alerta.emitida_en)}</span>
+        <span className="rotulo text-tenue">{haceCuanto(alerta.actualizada_en ?? alerta.emitida_en)}</span>
       </div>
       <div className="flex items-start gap-4">
         <span className={`icono-caja size-14 ${n.clases.fondo} ${n.clases.texto}`}><Icono nombre={ICONO_TIPO[alerta.tipo]} tam={32} /></span>
@@ -74,7 +74,7 @@ export function AlertaCompacta({ alerta }) {
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <InsigniaNivel nivel={alerta.nivel} className="self-start" />
         <span className="font-semibold">{alerta.titulo}</span>
-        <span className="text-nota text-tenue">{alerta.municipio ? `${alerta.municipio} · ` : ''}{alerta.region} · {alerta.actualizada_en ? `actualizada ${haceCuanto(alerta.actualizada_en)}` : haceCuanto(alerta.emitida_en)}</span>
+        <span className="text-nota text-tenue">{alerta.municipio ? `${alerta.municipio} · ` : ''}{alerta.region} · {haceCuanto(alerta.actualizada_en ?? alerta.emitida_en)}</span>
       </span>
       <Icono nombre="derecha" tam={20} className="text-tenue transition group-hover:translate-x-0.5" />
     </Link>

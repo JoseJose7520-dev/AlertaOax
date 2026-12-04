@@ -24,7 +24,7 @@ function Dato({ etiqueta, valor, icono }) {
 }
 
 /** Alerta publicada: franja de nivel, vigencia, personas notificadas, quién la publicó y botón Terminar. */
-function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar, puedeEditar }) {
+function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar, puedeEditar, otraRegion }) {
   const n = NIVELES[a.nivel] ?? NIVELES.vigilancia
   return (
     <li className={`tarjeta relative flex flex-col gap-3 overflow-hidden p-4 pl-5 md:flex-row md:items-center md:gap-4 ${a.vigente ? '' : 'opacity-75'}`}>
@@ -58,6 +58,7 @@ function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar, puedeEdita
             <Icono nombre="eliminar" tam={18} /> Eliminar
           </button>
         )}
+        {otraRegion && <span className="text-nota text-tenue">De tu región anterior: la maneja el administrador.</span>}
         {puedeEditar && (
           <Link to={`/autoridad/alertas/${a.id}/editar`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-linea-fuerte px-3.5 text-nota font-bold text-tinta no-underline hover:bg-hundido" aria-label={`Editar la alerta ${a.titulo}`}>
             <Icono nombre="editar" tam={16} /> Editar
@@ -169,8 +170,16 @@ export default function MisAlertas() {
       )}
       {lista.length > 0 && (
         <ul className="flex flex-col gap-2.5">
-          {lista.map((a) => <TarjetaPublicada key={a.id} a={a} onTerminar={setTerminando} puedeTerminar={a.es_mia || esAdmin} onEliminar={esAdmin ? setEliminando : null}
-            puedeEditar={a.vigente && (a.es_mia || (esAdmin && (!miRegion || a.region === miRegion)))} />)}
+          {lista.map((a) => {
+            // La autoridad solo maneja las alertas de la región donde trabaja ahora; las de una región anterior las ve el administrador
+            const deMiRegion = !miRegion || a.region === miRegion
+            return (
+              <TarjetaPublicada key={a.id} a={a} onTerminar={setTerminando} onEliminar={esAdmin ? setEliminando : null}
+                puedeTerminar={esAdmin || (a.es_mia && deMiRegion)}
+                puedeEditar={a.vigente && (esAdmin ? deMiRegion : a.es_mia && deMiRegion)}
+                otraRegion={!esAdmin && a.es_mia && a.vigente && !deMiRegion} />
+            )
+          })}
         </ul>
       )}
       <Confirmar

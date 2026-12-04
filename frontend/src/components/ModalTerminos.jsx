@@ -76,7 +76,7 @@ export default function ModalTerminos({ abierto, seccion = 'terminos', onCerrar,
             </div>
           </section>
         ))}
-        <p className="pt-1 text-nota text-tenue">Última actualización: noviembre de 2026.</p>
+        <p className="pt-1 text-nota text-tenue">Última actualización: diciembre de 2026.</p>
       </div>
       <footer className="flex flex-wrap justify-end gap-2.5 border-t border-linea px-5 py-4 sm:px-6">
         <button type="button" onClick={onCerrar} className="btn-neutro min-h-12">Cerrar</button>

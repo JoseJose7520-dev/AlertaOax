@@ -30,7 +30,7 @@ export default function AvisoCookies({ elevado = false }) {
         <div className="flex flex-col gap-1">
           <h2 className="text-subtitulo font-bold">Tu privacidad</h2>
           <p className="text-nota leading-relaxed text-tinta-suave">
-            Solo guardamos lo esencial: tu sesión y el tema. Sin publicidad ni rastreo de terceros.
+            Solo guardamos lo esencial: tu sesión, el tema y los archivos de la app para que abra rápido. Sin publicidad ni rastreo de terceros.
           </p>
         </div>
       </div>

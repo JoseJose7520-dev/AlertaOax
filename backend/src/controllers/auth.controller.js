@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import {
   actualizarPerfil, borrarSinVerificar, buscarPorCorreo, buscarPorGoogle, buscarPorId, cambiarPassword,
   crearUsuario, marcarCorreoVerificado, vincularGoogle, cambiarAvisosCorreo, guardarSolicitudAutoridad,
-  contarAlertasPublicadas, eliminarCuenta, vecesEliminado } from '../models/usuario.model.js'
+  contarAlertasPublicadas, eliminarCuenta, vecesEliminado, cambiarRegionConMotivo, cambiosDeRegionRecientes } from '../models/usuario.model.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
 import { crearRecuperacion, usarRecuperacion } from '../models/recuperacion.model.js'
 import { comprobarCodigo, guardarCodigo, segundosDesdeEnvio } from '../models/verificacion.model.js'
@@ -326,8 +326,8 @@ export async function perfilActual(req, res) {
 
 /**
  * PATCH /api/auth/perfil   Body: { nombre, telefono?, region? }
- * Cualquier cuenta cambia su nombre. El ciudadano y el administrador cambian su región; la de una autoridad
- * la cambia el administrador desde «Usuarios», porque define dónde publica alertas.
+ * Cualquier cuenta cambia su nombre. El ciudadano y el administrador cambian su región aquí; la autoridad
+ * la cambia con POST /api/auth/region (pide confirmación y el motivo), porque define dónde publica alertas.
  */
 export async function editarPerfil(req, res) {
   const nombre = texto(req.body?.nombre).replace(/\s+/g, ' ')
@@ -346,6 +346,45 @@ export async function editarPerfil(req, res) {
   }
   await actualizarPerfil(req.usuario.id, { nombre, telefono, regionId })
   res.json({ mensaje: 'Tus datos se guardaron.', usuario: datosPublicos(await buscarPorId(req.usuario.id)) })
+}
+
+const MAX_CAMBIOS_REGION_DIA = 3
+
+/**
+ * POST /api/auth/region   (autoridad)   Body: { region, motivo, confirmo: true }
+ * La autoridad cambia la región donde trabaja. Pide confirmación y el motivo (10 a 300 caracteres), lo deja
+ * registrado en cambios_region y avisa al administrador. Desde ese momento solo publica, edita y termina
+ * alertas de la nueva región, y atiende sus reportes.
+ */
+export async function cambiarMiRegion(req, res) {
+  if (req.usuario.rol !== 'autoridad') throw new ErrorHttp(403, 'Esta opción es para cuentas de autoridad; cambia tu región en «Mi perfil».')
+  if (req.body?.confirmo !== true) throw new ErrorHttp(400, 'Confirma que quieres cambiar de región.')
+  const motivo = texto(req.body?.motivo).replace(/\s+/g, ' ')
+  if (motivo.length < 10 || motivo.length > 300) throw new ErrorHttp(400, 'Escribe el motivo del cambio (de 10 a 300 caracteres).')
+  const nueva = await buscarRegionPorNombre(texto(req.body?.region))
+  if (!nueva) throw new ErrorHttp(400, 'Elige una región válida.')
+
+  const actual = await buscarPorId(req.usuario.id)
+  if (actual?.region === nueva.nombre) throw new ErrorHttp(400, `Ya trabajas en la región ${nueva.nombre}.`)
+  if (await cambiosDeRegionRecientes(req.usuario.id, 24) >= MAX_CAMBIOS_REGION_DIA) {
+    throw new ErrorHttp(429, `Solo puedes cambiar de región ${MAX_CAMBIOS_REGION_DIA} veces al día. Si es urgente, pídeselo al administrador.`)
+  }
+  const anterior = actual?.region ? await buscarRegionPorNombre(actual.region) : null
+  await cambiarRegionConMotivo(req.usuario.id, anterior?.id ?? null, nueva.id, motivo)
+
+  // El administrador se entera del cambio y del motivo (en la campana y en su celular)
+  const admins = await idsAdministradores().catch(() => [])
+  avisar(admins, {
+    tipo: 'region_autoridad',
+    titulo: `${actual?.nombre ?? 'Una autoridad'} cambió su región a ${nueva.nombre}`,
+    cuerpo: `${actual?.institucion ? `${actual.institucion} · ` : ''}Antes: ${actual?.region ?? 'sin región'}. Motivo: ${motivo}`,
+    enlace: '/admin/usuarios',
+  }).catch((err) => console.error('[avisos] No se pudo avisar el cambio de región:', err.message))
+
+  res.json({
+    mensaje: `Listo: ahora trabajas en la región ${nueva.nombre}. Solo publicarás y editarás alertas de sus municipios, y atenderás sus reportes.`,
+    usuario: datosPublicos(await buscarPorId(req.usuario.id)),
+  })
 }
 
 /**

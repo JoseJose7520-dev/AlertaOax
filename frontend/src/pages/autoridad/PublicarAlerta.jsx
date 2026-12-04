@@ -146,7 +146,7 @@ export default function PublicarAlerta() {
         {editando && (
           <p className="rounded-xl bg-hundido p-3 text-nota text-tinta-suave">
             Cambia lo que haga falta: si el riesgo bajó, baja el nivel; si ya pasó del todo, mejor usa «Terminar» en la lista de alertas.
-            Al guardar se vuelve a avisar a toda la región con lo que cambió.
+            Al guardar, la alerta se vuelve a enviar a toda la región con sus datos nuevos, igual que una alerta recién publicada.
           </p>
         )}
 
@@ -240,7 +240,7 @@ export default function PublicarAlerta() {
       >
         <p>
           {editando
-            ? <>Se avisará del cambio a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? previa?.region}</strong>, con notificación en su celular.</>
+            ? <>La alerta se volverá a enviar, con estos datos, a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? previa?.region}</strong>, con notificación en su celular.</>
             : <>Se enviará a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'}</strong> y no se puede deshacer.</>}
         </p>
         {editando && previa && previa.nivel !== form.nivel && <p>Nivel: {NIVELES[previa.nivel]?.nombre} → <strong className="text-tinta">{n.nombre}</strong></p>}

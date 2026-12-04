@@ -28,12 +28,13 @@ export async function enviarATodas(suscripciones, datos, urgencia = 'normal', tt
   return { entregados, total: suscripciones.length, codigos }
 }
 
-const datosAlerta = (alerta, url, { actualizada = false, cambios = '' } = {}) => ({
-  titulo: `${actualizada ? 'Alerta actualizada · ' : ''}${TIPO[alerta.tipo] ?? 'Alerta'} · ${NIVEL[alerta.nivel] ?? ''} · ${alerta.municipio ? `${alerta.municipio}, ` : ''}${alerta.region}`,
-  cuerpo: `${actualizada && cambios ? `${cambios}\n` : ''}${alerta.titulo}\n${String(alerta.descripcion ?? '').slice(0, 160)}`,
+// Al editar una alerta se vuelve a enviar igual que una alerta nueva (con sus datos actuales).
+// Solo cambia la etiqueta (`reenviar`), para que el celular la muestre y suene otra vez.
+const datosAlerta = (alerta, url, { reenviar = false } = {}) => ({
+  titulo: `${TIPO[alerta.tipo] ?? 'Alerta'} · ${NIVEL[alerta.nivel] ?? ''} · ${alerta.municipio ? `${alerta.municipio}, ` : ''}${alerta.region}`,
+  cuerpo: `${alerta.titulo}\n${String(alerta.descripcion ?? '').slice(0, 160)}`,
   url,
-  // La etiqueta cambia al editarla: así el celular la vuelve a mostrar y a sonar aunque siga la anterior en pantalla
-  id: actualizada ? `${alerta.id}-${Date.now()}` : alerta.id,
+  id: reenviar ? `${alerta.id}-${Date.now()}` : alerta.id,
   nivel: alerta.nivel,
   esAlerta: true,
 })
@@ -62,7 +63,7 @@ export async function avisarAlertaPorPush(alerta, regionId, opciones = {}) {
 /** Push de una alerta a administradores de otras regiones (supervisión de lo que publican las autoridades). */
 export async function avisarAlertaAAdminsPorPush(alerta, adminIds, opciones = {}) {
   const datos = datosAlerta(alerta, '/autoridad/alertas', opciones)
-  if (!opciones.actualizada) datos.titulo = `Nueva alerta publicada · ${datos.titulo}`
+  datos.titulo = `Alerta publicada · ${datos.titulo}`
   return enviarATodas(await suscripcionesDeUsuarios(adminIds), datos, urgenciaDe(alerta.nivel), ttlDe(alerta))
 }
 
