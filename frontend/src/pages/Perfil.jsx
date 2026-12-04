@@ -9,6 +9,7 @@ import Aviso from '../components/Aviso.jsx'
 import Campo from '../components/Campo.jsx'
 import Confirmar from '../components/Confirmar.jsx'
 import Icono from '../components/Icono.jsx'
+import { PanelAvisosDispositivo } from '../components/AvisosPush.jsx'
 
 const ROLES = { ciudadano: 'Ciudadano', autoridad: 'Autoridad', administrador: 'Administrador' }
 
@@ -396,6 +397,7 @@ export default function Perfil() {
       </section>
 
       <DatosPersonales />
+      <PanelAvisosDispositivo />
       <AvisosCorreo />
       {usuario.rol === 'ciudadano' && <SolicitudAutoridad />}
       <CambiarPassword />

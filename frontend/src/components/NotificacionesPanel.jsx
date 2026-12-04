@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useApi } from '../hooks/useApi.js'
 import { useTimbre } from '../hooks/useTimbre.js'
 import { api } from '../services/api.js'
-import { TIPOS_ALERTA, TIPOS_REPORTE, haceCuanto } from '../utils/catalogos.js'
+import { TIPOS_ALERTA, haceCuanto, nombreTipoReporte } from '../utils/catalogos.js'
 import Icono from './Icono.jsx'
 import InsigniaNivel from './InsigniaNivel.jsx'
 
@@ -16,7 +16,7 @@ import InsigniaNivel from './InsigniaNivel.jsx'
  */
 export default function NotificacionesPanel() {
   const { usuario } = useAuth()
-  const { datos, recargar } = useApi(`/notifications/panel?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 30000 })
+  const { datos, recargar } = useApi(`/notifications/panel?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 15000 })
   // Timbre cuando llega un aviso nuevo con la app abierta; y recarga al instante si llega un push
   const urgenteNuevo = (datos?.notificaciones ?? []).some((n) => !n.leida && (n.nivel === 'critico' || n.nivel === 'alto'))
   useTimbre(datos?.noLeidas, urgenteNuevo)
@@ -41,6 +41,12 @@ export default function NotificacionesPanel() {
 
   const noLeidas = datos?.noLeidas ?? 0
   const lista = datos?.notificaciones ?? []
+
+  // «Limpiar»: vacía la campana (los avisos se ocultan, no se borran del historial del sistema)
+  async function limpiar() {
+    await api.borrar('/notifications').catch(() => {})
+    recargar()
+  }
 
   async function leerTodas() {
     await api.patch('/notifications/leer-todas').catch(() => {})
@@ -73,9 +79,16 @@ export default function NotificacionesPanel() {
         <div className="fixed inset-x-4 top-24 z-30 mx-auto max-w-sm overflow-hidden rounded-2xl border border-linea bg-superficie shadow-2xl sm:absolute sm:inset-x-auto sm:top-13 sm:right-0 sm:w-96">
           <div className="flex items-center justify-between border-b border-linea px-4 py-3">
             <h2 className="flex items-center gap-2 text-subtitulo font-bold"><Icono nombre="campana" tam={20} className="text-acento dark:text-acento-fuerte" /> Avisos</h2>
-            {noLeidas > 0 && (
-              <button type="button" onClick={leerTodas} className="min-h-11 px-1 text-nota font-bold text-acento dark:text-acento-fuerte">Marcar todo como leído</button>
-            )}
+            <span className="flex items-center gap-1">
+              {noLeidas > 0 && (
+                <button type="button" onClick={leerTodas} className="min-h-11 px-1 text-nota font-bold text-acento dark:text-acento-fuerte">Marcar leído</button>
+              )}
+              {lista.length > 0 && (
+                <button type="button" onClick={limpiar} className="inline-flex min-h-11 items-center gap-1 px-1 text-nota font-bold text-tenue hover:text-tinta" aria-label="Limpiar todas las notificaciones">
+                  <Icono nombre="limpiar" tam={16} /> Limpiar
+                </button>
+              )}
+            </span>
           </div>
           {lista.length === 0 ? (
             <p className="px-4 py-5 text-tenue">
@@ -104,7 +117,7 @@ export default function NotificacionesPanel() {
                         {!n.leida && <span className="ml-auto size-2.5 rounded-full bg-acento" aria-label="Sin leer" />}
                       </span>
                       <span className={n.leida ? '' : 'font-bold'}>
-                        {esGeneral ? n.titulo_aviso : esReporte ? `${TIPOS_REPORTE[n.tipo_reporte] ?? 'Incidente'}: ${n.descripcion}` : n.titulo}
+                        {esGeneral ? n.titulo_aviso : esReporte ? `${nombreTipoReporte(n.tipo_reporte, n.tipo_otro)}: ${n.descripcion}` : n.titulo}
                       </span>
                       {esGeneral && n.cuerpo_aviso && <span className="text-nota text-tinta-suave">{n.cuerpo_aviso}</span>}
                       <span className="text-nota text-tenue">

@@ -31,6 +31,10 @@ export async function crear(req, res) {
   const longitud = coordenada(req.body?.longitud, 180)
 
   if (!TIPOS_REPORTE.includes(tipo)) throw new ErrorHttp(400, 'Elige qué está pasando.')
+  // «Otro»: hay que decir qué tipo de incidente es, para que la autoridad sepa qué mandar
+  const tipoOtro = tipo === 'otro' ? texto(req.body?.tipoOtro).replace(/\s+/g, ' ') : null
+  if (tipo === 'otro' && (!tipoOtro || tipoOtro.length < 3)) throw new ErrorHttp(400, 'Escribe qué tipo de incidente es (por ejemplo: fuga de gas, incendio).')
+  if (tipoOtro && tipoOtro.length > 80) throw new ErrorHttp(400, 'El tipo de incidente es muy largo (máximo 80 caracteres).')
   // Obligatoria pero sin mínimo de caracteres: en una emergencia no hay tiempo de escribir mucho
   const errDescripcion = errorDescripcionReporte(descripcion)
   if (errDescripcion) throw new ErrorHttp(400, errDescripcion)
@@ -43,7 +47,7 @@ export async function crear(req, res) {
   if (!region) throw new ErrorHttp(400, 'Tu cuenta no tiene una región asignada.')
 
   const municipio = municipioMasCercano(region.nombre, latitud, longitud)
-  const reporte = await crearReporte({ usuarioId: req.usuario.id, regionId: region.id, municipio, tipo, descripcion, latitud, longitud, referencia })
+  const reporte = await crearReporte({ usuarioId: req.usuario.id, regionId: region.id, municipio, tipo, tipoOtro, descripcion, latitud, longitud, referencia })
 
   // Aviso a quien lo atiende (autoridades de la región y administrador), en la campana del panel y por push
   const avisados = await avisarReporte(reporte.id, region.id).catch((err) => {
@@ -99,7 +103,7 @@ export async function exportarCsv(req, res) {
   const csv = generarCsv(
     ['Folio', 'Tipo', 'Descripción', 'Referencia', 'Latitud', 'Longitud', 'Municipio', 'Región', 'Estado', 'Nota de la autoridad', 'Recibido', 'Última actualización'],
     reportes.map((r) => [
-      r.id, NOMBRE_TIPO[r.tipo] ?? r.tipo, r.descripcion, r.referencia, r.latitud, r.longitud, r.municipio, r.region,
+      r.id, r.tipo === 'otro' && r.tipo_otro ? `Otro: ${r.tipo_otro}` : (NOMBRE_TIPO[r.tipo] ?? r.tipo), r.descripcion, r.referencia, r.latitud, r.longitud, r.municipio, r.region,
       NOMBRE_ESTADO[r.estado] ?? r.estado, r.nota_autoridad, fechaMx(r.creado_en), fechaMx(r.actualizado_en),
     ]),
   )

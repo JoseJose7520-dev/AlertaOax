@@ -2366,7 +2366,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"tipo\": \"otro\",\n  \"descripcion\": \"Reporte sin lugar indicado.\"\n}",
+              "raw": "{\n  \"tipo\": \"otro\",\n  \"tipoOtro\": \"Fuga de gas\",\n  \"descripcion\": \"Reporte sin lugar indicado.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2391,6 +2391,58 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Responde 400 - datos incompletos\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reporte «Otro» sin decir qué tipo es (debe fallar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"otro\",\n  \"descripcion\": \"Algo pasó en la calle.\",\n  \"referencia\": \"Frente al mercado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCiudadano}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 400 - falta el tipo de incidente\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Pide describir el tipo\", () => pm.expect(pm.response.json().mensaje).to.include(\"tipo de incidente\"));"
                 ]
               }
             }

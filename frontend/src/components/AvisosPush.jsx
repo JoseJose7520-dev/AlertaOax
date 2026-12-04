@@ -110,3 +110,75 @@ export function TarjetaActivarAvisos() {
     </section>
   )
 }
+
+/**
+ * Mi perfil → «Notificaciones en este celular o computadora»: estado, activar/apagar, probar y ayuda.
+ * Sirve para confirmar en el teléfono que las notificaciones sí llegan (con la app cerrada).
+ */
+export function PanelAvisosDispositivo() {
+  const { estado, mensaje, ocupado, cambiar } = useAvisosPush()
+  const [prueba, setPrueba] = useState({ tipo: 'info', texto: '' })
+  const [probando, setProbando] = useState(false)
+
+  async function probar() {
+    setProbando(true)
+    setPrueba({ tipo: 'info', texto: '' })
+    try {
+      const { api } = await import('../services/api.js')
+      const r = await api.post('/notifications/push/prueba')
+      setPrueba({ tipo: r.entregados ? 'exito' : 'error', texto: r.mensaje })
+    } catch (err) {
+      setPrueba({ tipo: 'error', texto: err.message })
+    } finally {
+      setProbando(false)
+    }
+  }
+
+  const ios = esIos()
+  const ESTADO = {
+    cargando: 'Revisando…',
+    activas: 'Activadas en este dispositivo',
+    apagadas: 'Apagadas en este dispositivo',
+    bloqueadas: 'Bloqueadas por el navegador',
+    'no-disponible': 'Este navegador no permite notificaciones',
+  }
+  return (
+    <section className="tarjeta flex flex-col gap-3 p-5" aria-labelledby="push-titulo">
+      <div className="flex items-start gap-3">
+        <span className="icono-caja size-11 shrink-0 bg-acento-claro text-acento dark:text-acento-fuerte"><Icono nombre="campanaSonando" tam={22} peso="fill" /></span>
+        <div>
+          <h2 id="push-titulo" className="text-subtitulo font-bold">Notificaciones en este dispositivo</h2>
+          <p className="text-nota text-tenue">Alertas, avisos de reportes y de tu cuenta, con sonido y vibración, aunque la app esté cerrada.</p>
+          <p className={`mt-1 text-nota font-bold ${estado === 'activas' ? 'text-ok-texto' : estado === 'bloqueadas' ? 'text-riesgo-critico-texto' : 'text-tinta-suave'}`}>{ESTADO[estado]}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(estado === 'apagadas' || estado === 'activas') && (
+          <button type="button" onClick={cambiar} disabled={ocupado} className={estado === 'activas' ? 'btn-neutro min-h-11 text-nota' : 'btn-principal min-h-11 text-nota'}>
+            <Icono nombre={estado === 'activas' ? 'campanaApagada' : 'campanaSonando'} tam={18} /> {estado === 'activas' ? 'Apagar' : 'Activar notificaciones'}
+          </button>
+        )}
+        {estado === 'activas' && (
+          <button type="button" onClick={probar} disabled={probando} className="btn-principal min-h-11 text-nota">
+            <Icono nombre="enviar" tam={18} /> {probando ? 'Enviando…' : 'Enviar notificación de prueba'}
+          </button>
+        )}
+        <button type="button" onClick={() => tocarTimbre(false)} className="btn-neutro min-h-11 text-nota"><Icono nombre="campana" tam={18} /> Escuchar timbre</button>
+        <button type="button" onClick={() => tocarTimbre(true)} className="btn-neutro min-h-11 text-nota"><Icono nombre="sirena" tam={18} /> Timbre urgente</button>
+      </div>
+      {mensaje.texto && <p className={`text-nota font-semibold ${mensaje.tipo === 'error' ? 'text-riesgo-critico-texto' : 'text-ok-texto'}`}>{mensaje.texto}</p>}
+      {prueba.texto && <p className={`text-nota font-semibold ${prueba.tipo === 'error' ? 'text-riesgo-critico-texto' : 'text-ok-texto'}`}>{prueba.texto}</p>}
+      <details className="text-nota text-tinta-suave">
+        <summary className="cursor-pointer font-bold text-tinta">¿No te llegan o no suenan en el celular?</summary>
+        <ul className="mt-2 flex list-disc flex-col gap-1 pl-5">
+          {ios
+            ? <li>En iPhone primero instala la app: Compartir → «Agregar a pantalla de inicio». Ábrela desde ese ícono y activa las notificaciones ahí.</li>
+            : <li>En Android, mantén presionada una notificación de AlertaOax (o ve a Ajustes → Apps → Chrome → Notificaciones → Sitios) y elige <strong>«Alertas / con sonido»</strong>, no «Silenciosas».</li>}
+          <li>Revisa que el celular no esté en modo «No molestar» ni en silencio, y que el ahorro de batería no bloquee a Chrome.</li>
+          <li>Si las bloqueaste, toca el candado junto a la dirección del sitio → Permisos → Notificaciones → Permitir, y recarga.</li>
+          <li>Usa «Enviar notificación de prueba» con la app cerrada o en segundo plano para comprobarlo.</li>
+        </ul>
+      </details>
+    </section>
+  )
+}

@@ -85,3 +85,6 @@ export function haceCuanto(valor) {
   const dias = Math.round(horas / 24)
   return `hace ${dias} ${dias === 1 ? 'día' : 'días'}`
 }
+
+/** Nombre del tipo de un reporte; en «Otro» muestra lo que escribió el ciudadano (p. ej. «Otro: fuga de gas»). */
+export const nombreTipoReporte = (tipo, tipoOtro) => (tipo === 'otro' && tipoOtro ? `Otro: ${tipoOtro}` : TIPOS_REPORTE[tipo] ?? tipo)

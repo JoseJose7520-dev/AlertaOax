@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../services/api.js'
-import { TIPOS_REPORTE } from '../utils/catalogos.js'
+import { TIPOS_REPORTE, nombreTipoReporte } from '../utils/catalogos.js'
 import { obtenerUbicacion } from '../utils/geo.js'
 import Aviso from '../components/Aviso.jsx'
 import Icono from '../components/Icono.jsx'
@@ -30,6 +30,7 @@ const AYUDA_TIPO = {
 export default function Reportar() {
   const [paso, setPaso] = useState(1)
   const [tipo, setTipo] = useState('')
+  const [tipoOtro, setTipoOtro] = useState('') // «Otro»: qué tipo de incidente es
   const [ubicacion, setUbicacion] = useState(null)
   const [referencia, setReferencia] = useState('')
   const [descripcion, setDescripcion] = useState('')
@@ -41,6 +42,7 @@ export default function Reportar() {
   function siguiente() {
     setError('')
     if (paso === 1 && !tipo) return setError('Elige qué está pasando.')
+    if (paso === 1 && tipo === 'otro' && tipoOtro.trim().length < 3) return setError('Escribe qué tipo de incidente es (por ejemplo: fuga de gas, incendio).')
     if (paso === 2) {
       if (!ubicacion && referencia.trim().length < 3) return setError('Usa tu ubicación o escribe una referencia del lugar.')
       // Obligatoria pero sin mínimo: en una emergencia basta con pocas palabras (p. ej. «Herido»)
@@ -67,6 +69,7 @@ export default function Reportar() {
     try {
       await api.post('/reports', {
         tipo,
+        tipoOtro: tipo === 'otro' ? tipoOtro.trim() : undefined,
         descripcion: descripcion.trim(),
         referencia: referencia.trim() || undefined,
         latitud: ubicacion?.latitud,
@@ -154,6 +157,14 @@ export default function Reportar() {
               })}
             </div>
           </fieldset>
+          {tipo === 'otro' && (
+            <label className="etiqueta">
+              ¿Qué tipo de incidente es? *
+              <input className="campo font-normal" maxLength={80} autoFocus value={tipoOtro} onChange={(e) => { setTipoOtro(e.target.value); setError('') }}
+                placeholder="Ej. Fuga de gas, incendio, poste caído, socavón" />
+              <span className="text-nota font-normal text-tenue">En pocas palabras, para que Protección Civil sepa qué mandar.</span>
+            </label>
+          )}
         </>
       )}
 
@@ -186,7 +197,7 @@ export default function Reportar() {
         <>
           <h2 className="text-subtitulo font-bold">Revisa tu reporte</h2>
           <dl className="tarjeta flex flex-col gap-3 p-4">
-            <div><dt className="rotulo text-tenue">Tipo</dt><dd className="font-bold">{TIPOS_REPORTE[tipo]}</dd></div>
+            <div><dt className="rotulo text-tenue">Tipo</dt><dd className="font-bold">{nombreTipoReporte(tipo, tipoOtro.trim())}</dd></div>
             <div>
               <dt className="rotulo text-tenue">Ubicación</dt>
               <dd className="font-bold">{referencia || (ubicacion ? 'Mi ubicación actual' : '')}</dd>

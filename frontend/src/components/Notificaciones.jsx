@@ -15,7 +15,7 @@ import InsigniaNivel from './InsigniaNivel.jsx'
 export default function Notificaciones() {
   // Avisos de la región de la cuenta; la región va en la ruta para recargar al cambiarla en «Mi perfil»
   const { usuario } = useAuth()
-  const { datos, recargar } = useApi(`/notifications?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 60000 })
+  const { datos, recargar } = useApi(`/notifications?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 15000 })
   // Timbre cuando llega un aviso nuevo con la app abierta; y recarga al instante si llega un push
   const urgenteNuevo = (datos?.notificaciones ?? []).some((n) => !n.leida && (n.nivel === 'critico' || n.nivel === 'alto'))
   useTimbre(datos?.noLeidas, urgenteNuevo)
@@ -41,6 +41,12 @@ export default function Notificaciones() {
 
   const noLeidas = datos?.noLeidas ?? 0
   const lista = datos?.notificaciones ?? []
+
+  // «Limpiar»: vacía la campana (los avisos se ocultan, no se borran del historial del sistema)
+  async function limpiar() {
+    await api.borrar('/notifications').catch(() => {})
+    recargar()
+  }
 
   async function leerTodas() {
     await api.patch('/notifications/leer-todas').catch(() => {})
@@ -69,9 +75,16 @@ export default function Notificaciones() {
         <div className="fixed inset-x-4 top-24 z-30 mx-auto max-w-sm overflow-hidden rounded-2xl border border-linea bg-superficie shadow-2xl sm:absolute sm:inset-x-auto sm:top-13 sm:right-0 sm:w-96">
           <div className="flex items-center justify-between border-b border-linea px-4 py-3">
             <h2 className="flex items-center gap-2 text-subtitulo font-bold"><Icono nombre="campana" tam={20} className="text-acento dark:text-acento-fuerte" /> Avisos</h2>
-            {noLeidas > 0 && (
-              <button type="button" onClick={leerTodas} className="min-h-11 px-1 text-nota font-bold text-acento dark:text-acento-fuerte">Marcar todo como leído</button>
-            )}
+            <span className="flex items-center gap-1">
+              {noLeidas > 0 && (
+                <button type="button" onClick={leerTodas} className="min-h-11 px-1 text-nota font-bold text-acento dark:text-acento-fuerte">Marcar leído</button>
+              )}
+              {lista.length > 0 && (
+                <button type="button" onClick={limpiar} className="inline-flex min-h-11 items-center gap-1 px-1 text-nota font-bold text-tenue hover:text-tinta" aria-label="Limpiar todas las notificaciones">
+                  <Icono nombre="limpiar" tam={16} /> Limpiar
+                </button>
+              )}
+            </span>
           </div>
           {lista.length === 0 ? (
             <p className="px-4 py-5 text-tenue">Aún no has recibido avisos. Te llegarán cuando se publique una alerta en tu región ({usuario?.region}) y cuando Protección Civil atienda tus reportes.</p>

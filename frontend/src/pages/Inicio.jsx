@@ -9,8 +9,8 @@ import { TarjetaActivarAvisos } from '../components/AvisosPush.jsx'
 
 export default function Inicio() {
   const { region } = useRegionActiva()
-  // Solo las alertas de la región de la cuenta. Se vuelve a consultar cada 60 s y al cambiar de región en «Mi perfil».
-  const todas = useApi(`/alerts/active?region=${encodeURIComponent(region ?? '')}`, { intervalo: 60000 })
+  // Solo las alertas de la región de la cuenta. Se vuelve a consultar cada 15 s y al cambiar de región en «Mi perfil».
+  const todas = useApi(`/alerts/active?region=${encodeURIComponent(region ?? '')}`, { intervalo: 15000 })
 
   if (todas.cargando) return <Cargando texto="Buscando alertas…" />
   if (todas.error) return <Aviso tipo="error">{todas.error}</Aviso>

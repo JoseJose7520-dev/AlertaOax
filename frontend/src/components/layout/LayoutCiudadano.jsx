@@ -79,9 +79,9 @@ export default function LayoutCiudadano() {
                 <Icono nombre="ubicacion" tam={18} peso="fill" className="text-acento dark:text-acento-fuerte" /> {region}
               </Link>
             )}
-            <div className="max-[399px]:hidden"><BotonAvisosPush /></div>
+            <BotonAvisosPush />
             <Notificaciones />
-            <BotonTema />
+            <div className="max-[419px]:hidden"><BotonTema /></div>
             <NavLink
               to="/perfil"
               className={({ isActive }) => `inline-flex size-11 items-center justify-center rounded-xl lg:hidden ${isActive ? 'bg-acento-claro text-acento dark:text-acento-fuerte' : 'text-tenue hover:bg-hundido hover:text-tinta'}`}

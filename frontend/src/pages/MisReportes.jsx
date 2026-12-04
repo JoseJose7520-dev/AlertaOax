@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useApi } from '../hooks/useApi.js'
 import { useRegionActiva } from '../hooks/useRegionActiva.js'
-import { ESTADOS_REPORTE, ICONO_TIPO, TIPOS_REPORTE, fechaCorta } from '../utils/catalogos.js'
+import { ESTADOS_REPORTE, ICONO_TIPO, fechaCorta, nombreTipoReporte } from '../utils/catalogos.js'
 import Aviso from '../components/Aviso.jsx'
 import Cargando from '../components/Cargando.jsx'
 import Icono from '../components/Icono.jsx'
@@ -39,7 +39,7 @@ export default function MisReportes() {
               <div className="flex items-start gap-3">
                 <span className="icono-caja size-11 bg-acento-claro text-acento dark:text-acento-fuerte"><Icono nombre={ICONO_TIPO[r.tipo]} tam={24} /></span>
                 <div className="flex flex-col gap-0.5">
-                <h2 className="font-bold">{TIPOS_REPORTE[r.tipo]} <span className="rotulo text-tenue">#{r.id}</span></h2>
+                <h2 className="font-bold">{nombreTipoReporte(r.tipo, r.tipo_otro)} <span className="rotulo text-tenue">#{r.id}</span></h2>
                 <span className="text-nota text-tenue">{r.referencia ?? 'Con ubicación GPS'} · {fechaCorta(r.creado_en)}</span>
                 </div>
               </div>

@@ -1,7 +1,7 @@
 // Service worker de AlertaOax (PWA).
 //  1) Guarda la «cáscara» de la app para que abra aunque falle el internet.
 //  2) Recibe las notificaciones push de alertas y las muestra como una app del celular.
-const VERSION = 'alertaoax-v2'
+const VERSION = 'alertaoax-v3'
 const CASCARA = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icono-192.png', '/icono-512.png', '/insignia-96.png']
 
 self.addEventListener('install', (evento) => {
@@ -58,7 +58,8 @@ self.addEventListener('push', (evento) => {
       badge: '/insignia-96.png',
       tag: datos.id ? `alerta-${datos.id}` : 'alertaoax',
       renotify: true,
-      requireInteraction: urgente,
+      // Las alertas y lo urgente se quedan en pantalla hasta que la persona las vea
+      requireInteraction: urgente || datos.esAlerta === true,
       // Vibración propia de AlertaOax: larga y repetida si es urgente, «din-don» corto si no
       vibrate: urgente ? [600, 200, 600, 200, 600, 200, 600] : [250, 120, 250],
       data: { url: datos.url || '/' },

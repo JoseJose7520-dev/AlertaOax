@@ -7,18 +7,25 @@ const TIPO = { sismo: 'Sismo', huracan: 'Huracán', inundacion: 'Inundación', d
 const TIPO_REPORTE = { inundacion: 'Inundación', deslave: 'Deslave', arbol: 'Árbol caído', cable: 'Cable caído', vivienda: 'Vivienda dañada', otro: 'Otro incidente' }
 
 /** Manda el mismo aviso a varias suscripciones, de 20 en 20, y borra las que ya no existen. */
-async function enviarATodas(suscripciones, datos, urgencia = 'normal') {
+export async function enviarATodas(suscripciones, datos, urgencia = 'normal', ttl = 86400) {
   let entregados = 0
-  for (let i = 0; i < suscripciones.length; i += 20) {
-    const lote = suscripciones.slice(i, i + 20)
-    const resultados = await Promise.allSettled(lote.map((s) => enviarPush(s, datos, { urgencia })))
+  const codigos = []
+  // De 50 en 50 en paralelo: con cientos de celulares el aviso sale en pocos segundos sin saturar el servidor
+  for (let i = 0; i < suscripciones.length; i += 50) {
+    const lote = suscripciones.slice(i, i + 50)
+    const resultados = await Promise.allSettled(lote.map((s) => enviarPush(s, datos, { urgencia, ttl })))
     await Promise.all(resultados.map(async (r, j) => {
+      codigos.push(r.status === 'fulfilled' ? r.value : `error: ${r.reason?.message ?? r.reason}`)
+      // Se registra todo lo que no se entregó, para revisarlo con «pm2 logs alertaoax-api»
+      if (r.status === 'rejected' || r.value < 200 || r.value >= 300) {
+        console.warn(`[push] No entregado a ${new URL(lote[j].endpoint).host}: ${r.status === 'fulfilled' ? `HTTP ${r.value}` : r.reason?.message}`)
+      }
       if (r.status === 'fulfilled' && r.value >= 200 && r.value < 300) entregados += 1
       // 404/410: la persona quitó el permiso o desinstaló la app; se borra la suscripción
       else if (r.status === 'fulfilled' && (r.value === 404 || r.value === 410)) await borrarSuscripcion(lote[j].endpoint)
     }))
   }
-  return { entregados, total: suscripciones.length }
+  return { entregados, total: suscripciones.length, codigos }
 }
 
 const datosAlerta = (alerta, url) => ({
@@ -27,28 +34,33 @@ const datosAlerta = (alerta, url) => ({
   url,
   id: alerta.id,
   nivel: alerta.nivel,
+  esAlerta: true,
 })
-const urgenciaDe = (nivel) => (nivel === 'critico' || nivel === 'alto' ? 'high' : 'normal')
+// Toda alerta va con prioridad alta: el servicio push (Google/Apple/Mozilla) la entrega al momento y despierta
+// al celular aunque esté en ahorro de energía. Su vida (TTL) es lo que le queda de vigencia: si el celular estuvo
+// apagado, al prenderlo recibe la alerta solo si sigue vigente.
+const urgenciaDe = () => 'high'
+const ttlDe = (alerta) => Math.max(60, Math.min(86400, Math.floor((new Date(alerta.vigente_hasta) - Date.now()) / 1000)))
 
 /**
  * Notificación push de una alerta a todos los celulares y navegadores suscritos de su región.
  * Se llama en segundo plano: quien publica no espera.
  */
 export async function avisarAlertaPorPush(alerta, regionId) {
-  return enviarATodas(await suscripcionesDeRegion(regionId), datosAlerta(alerta, `/alertas/${alerta.id}`), urgenciaDe(alerta.nivel))
+  return enviarATodas(await suscripcionesDeRegion(regionId), datosAlerta(alerta, `/alertas/${alerta.id}`), urgenciaDe(alerta.nivel), ttlDe(alerta))
 }
 
 /** Push de una alerta a administradores de otras regiones (supervisión de lo que publican las autoridades). */
 export async function avisarAlertaAAdminsPorPush(alerta, adminIds) {
   const datos = datosAlerta(alerta, '/autoridad/mapa')
   datos.titulo = `Nueva alerta publicada · ${datos.titulo}`
-  return enviarATodas(await suscripcionesDeUsuarios(adminIds), datos, urgenciaDe(alerta.nivel))
+  return enviarATodas(await suscripcionesDeUsuarios(adminIds), datos, urgenciaDe(alerta.nivel), ttlDe(alerta))
 }
 
 /** Push de un reporte ciudadano nuevo a las autoridades y administradores que lo atienden. */
 export async function avisarReportePorPush(reporte, usuarioIds) {
   const datos = {
-    titulo: `Nuevo reporte · ${TIPO_REPORTE[reporte.tipo] ?? 'Incidente'} · ${reporte.municipio ? `${reporte.municipio}, ` : ''}${reporte.region}`,
+    titulo: `Nuevo reporte · ${reporte.tipo === 'otro' && reporte.tipo_otro ? reporte.tipo_otro : (TIPO_REPORTE[reporte.tipo] ?? 'Incidente')} · ${reporte.municipio ? `${reporte.municipio}, ` : ''}${reporte.region}`,
     cuerpo: `${String(reporte.descripcion ?? '').slice(0, 160)}${reporte.referencia ? `\nLugar: ${reporte.referencia}` : ''}`,
     url: '/autoridad/reportes',
     id: `r${reporte.id}`,
