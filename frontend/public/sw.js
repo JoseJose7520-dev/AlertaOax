@@ -1,7 +1,7 @@
 // Service worker de AlertaOax (PWA).
 //  1) Guarda la «cáscara» de la app para que abra aunque falle el internet.
 //  2) Recibe las notificaciones push de alertas y las muestra como una app del celular.
-const VERSION = 'alertaoax-v3'
+const VERSION = 'alertaoax-v4'
 const CASCARA = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icono-192.png', '/icono-512.png', '/insignia-96.png']
 
 self.addEventListener('install', (evento) => {
@@ -47,10 +47,20 @@ self.addEventListener('fetch', (evento) => {
 self.addEventListener('push', (evento) => {
   let datos = {}
   try { datos = evento.data ? evento.data.json() : {} } catch { datos = { cuerpo: evento.data?.text() } }
-  const urgente = datos.nivel === 'critico' || datos.nivel === 'alto' || datos.urgente === true
-  // Con la app abierta, se avisa a la página para que suene el timbre de AlertaOax y recargue la campana
+  // Clase de sonido y vibración según el nivel de riesgo (la misma que usa la página, en utils/sonido.js)
+  const NIVELES = ['critico', 'alto', 'medio', 'vigilancia']
+  const clase = NIVELES.includes(datos.nivel) ? datos.nivel : datos.urgente === true ? 'alto' : 'aviso'
+  const VIBRACION = {
+    critico: [500, 100, 500, 100, 500, 100, 500, 100, 500, 100, 500], // rápida e insistente
+    alto: [400, 150, 400, 150, 400, 150, 400],                         // seguida
+    medio: [300, 250, 300],                                            // dos veces
+    vigilancia: [700],                                                 // una sola vez, larga y suave
+    aviso: [200, 100, 200],
+  }
+  const urgente = clase === 'critico' || clase === 'alto'
+  // Con la app abierta, se avisa a la página para que suene el timbre de su nivel y recargue la campana
   const avisarPaginas = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    .then((ventanas) => ventanas.forEach((v) => v.postMessage({ tipo: 'alertaoax-push', urgente })))
+    .then((ventanas) => ventanas.forEach((v) => v.postMessage({ tipo: 'alertaoax-push', urgente, clase })))
   evento.waitUntil(Promise.all([avisarPaginas,
     self.registration.showNotification(datos.titulo || 'AlertaOax: nueva alerta', {
       body: datos.cuerpo || 'Hay una alerta nueva para tu región.',
@@ -58,10 +68,9 @@ self.addEventListener('push', (evento) => {
       badge: '/insignia-96.png',
       tag: datos.id ? `alerta-${datos.id}` : 'alertaoax',
       renotify: true,
-      // Las alertas y lo urgente se quedan en pantalla hasta que la persona las vea
-      requireInteraction: urgente || datos.esAlerta === true,
-      // Vibración propia de AlertaOax: larga y repetida si es urgente, «din-don» corto si no
-      vibrate: urgente ? [600, 200, 600, 200, 600, 200, 600] : [250, 120, 250],
+      // Crítica y alta se quedan en pantalla hasta que la persona las vea; vigilancia y avisos se pueden ir solos
+      requireInteraction: urgente || (datos.esAlerta === true && clase === 'medio'),
+      vibrate: VIBRACION[clase],
       data: { url: datos.url || '/' },
       silent: false, // usa el sonido de notificación del celular
       timestamp: Date.now(),

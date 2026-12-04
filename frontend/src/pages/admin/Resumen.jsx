@@ -7,6 +7,7 @@ import Cargando from '../../components/Cargando.jsx'
 import Encabezado from '../../components/Encabezado.jsx'
 import Icono from '../../components/Icono.jsx'
 import ListaSolicitudes from '../../components/ListaSolicitudes.jsx'
+import { TarjetaActivarAvisos } from '../../components/AvisosPush.jsx'
 
 function Cifra({ etiqueta, valor, icono, color, destacada = false, a }) {
   const contenido = (
@@ -97,6 +98,7 @@ export default function Resumen() {
       <Encabezado rotulo="Panel de administración" titulo="Resumen" icono="grafica">
         Indicadores en tiempo real de alertas, ciudadanos y reportes en las 8 regiones.
       </Encabezado>
+      <TarjetaActivarAvisos />
       <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
         <Cifra etiqueta="Alertas activas" valor={m.alertas_activas} icono="sirena" color="bg-riesgo-critico-fondo text-riesgo-critico-texto" a="/autoridad/alertas?ambito=todas&filtro=vigentes" />
         <Cifra etiqueta="Ciudadanos registrados" valor={m.ciudadanos} icono="comunidad" color="bg-acento-claro text-acento dark:text-acento-fuerte" a="/admin/usuarios?rol=ciudadano" />

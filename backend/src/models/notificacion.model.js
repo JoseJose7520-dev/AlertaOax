@@ -4,7 +4,7 @@ import { consulta } from '../config/db.js'
 export async function listarDeUsuario(usuarioId) {
   const { rows } = await consulta(
     `SELECT n.id, n.leida, n.creada_en,
-            a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.municipio, a.vigente_hasta,
+            a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.municipio, a.vigente_hasta, a.actualizada_en,
             n.tipo_aviso, n.titulo_aviso, n.cuerpo_aviso, n.enlace,
             (a.vigente_hasta > NOW()) AS vigente
      FROM notificaciones n
@@ -64,11 +64,13 @@ export async function avisarReporte(reporteId, regionId) {
  * Aviso de una alerta para todos los administradores (supervisan lo que publican las autoridades).
  * Devuelve solo los que no lo tenían ya por ser de esa región, para no mandarles el push dos veces.
  */
-export async function avisarAlertaAAdmins(alertaId, autorId) {
+export async function avisarAlertaAAdmins(alertaId, autorId, actualizada = false) {
+  // Si la alerta se editó, el aviso vuelve a quedar sin leer y arriba en la campana
+  const conflicto = actualizada ? 'DO UPDATE SET leida = FALSE, oculta = FALSE, creada_en = NOW()' : 'DO NOTHING'
   const { rows } = await consulta(
     `INSERT INTO notificaciones (usuario_id, alerta_id)
      SELECT id, $1 FROM usuarios WHERE rol = 'administrador' AND activo AND id <> $2
-     ON CONFLICT (usuario_id, alerta_id) DO NOTHING
+     ON CONFLICT (usuario_id, alerta_id) ${conflicto}
      RETURNING usuario_id`,
     [alertaId, autorId],
   )
@@ -79,7 +81,7 @@ export async function avisarAlertaAAdmins(alertaId, autorId) {
 export async function listarDePanel(usuarioId) {
   const { rows } = await consulta(
     `SELECT n.id, n.leida, n.creada_en,
-            a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.municipio, ra.nombre AS region_alerta,
+            a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.municipio, a.actualizada_en, ra.nombre AS region_alerta,
             rp.id AS reporte_id, rp.tipo AS tipo_reporte, rp.tipo_otro, rp.descripcion, rp.municipio AS municipio_reporte,
             rr.nombre AS region_reporte, rp.estado,
             n.tipo_aviso, n.titulo_aviso, n.cuerpo_aviso, n.enlace

@@ -20,7 +20,7 @@ export async function borrarSuscripcion(endpoint, usuarioId = null) {
 /** Suscripciones de las personas activas de una región (a quienes se avisa de una alerta). */
 export async function suscripcionesDeRegion(regionId) {
   const { rows } = await consulta(
-    `SELECT s.endpoint, s.p256dh, s.auth
+    `SELECT s.endpoint, s.p256dh, s.auth, u.rol
      FROM suscripciones_push s JOIN usuarios u ON u.id = s.usuario_id
      WHERE u.region_id = $1 AND u.activo = TRUE`,
     [regionId],

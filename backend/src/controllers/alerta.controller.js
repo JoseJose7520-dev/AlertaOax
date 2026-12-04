@@ -8,7 +8,7 @@ import { buscarRegionPorNombre } from '../models/region.model.js'
 import { CENTRO_REGION, COORDENADAS, REGIONES_VECINAS, regionDeMunicipio } from '../utils/municipios.js'
 import { radiosAlerta } from '../utils/zonasAlerta.js'
 import {
-  autorDeAlerta, buscarAlerta, correosParaAviso, eliminarAlerta, finalizarAlerta, listarActivas, listarActivasDeRegiones, listarParaPanel, listarPorAutor, publicarAlerta,
+  autorDeAlerta, buscarAlerta, buscarAlertaCompleta, correosParaAviso, editarAlerta, eliminarAlerta, finalizarAlerta, listarActivas, listarActivasDeRegiones, listarParaPanel, listarPorAutor, publicarAlerta,
 } from '../models/alerta.model.js'
 
 export const TIPOS = ['sismo', 'huracan', 'inundacion', 'deslizamiento', 'otro']
@@ -18,17 +18,13 @@ export const MIN_MINUTOS_VIGENCIA = 30
 
 const texto = (v) => (typeof v === 'string' ? v.trim() : '')
 
-/**
- * POST /api/alerts/publish   (autoridad aprobada o administrador)
- * Body: { tipo, nivel, municipio, titulo, descripcion, vigenteHasta (ISO 8601) }
- * La región sale del municipio. Autoridad y administrador publican solo para municipios de la región de su cuenta.
- */
-export async function publicar(req, res) {
-  const tipo = texto(req.body?.tipo)
-  const nivel = texto(req.body?.nivel)
-  const titulo = texto(req.body?.titulo)
-  const descripcion = texto(req.body?.descripcion)
-  const vigente = new Date(req.body?.vigenteHasta)
+/** Valida los datos de una alerta (al publicarla y al editarla). Devuelve los campos limpios y su región. */
+async function validarDatos(body) {
+  const tipo = texto(body?.tipo)
+  const nivel = texto(body?.nivel)
+  const titulo = texto(body?.titulo)
+  const descripcion = texto(body?.descripcion)
+  const vigente = new Date(body?.vigenteHasta)
 
   if (!TIPOS.includes(tipo)) throw new ErrorHttp(400, 'Elige un tipo de fenómeno válido.')
   if (!NIVELES.includes(nivel)) throw new ErrorHttp(400, 'Elige un nivel de riesgo válido.')
@@ -43,11 +39,21 @@ export async function publicar(req, res) {
   }
   if (vigente.getTime() > ahora + MAX_DIAS_VIGENCIA * 864e5) throw new ErrorHttp(400, `La vigencia no puede pasar de ${MAX_DIAS_VIGENCIA} días.`)
 
-  const municipio = texto(req.body?.municipio)
+  const municipio = texto(body?.municipio)
   const nombreRegion = regionDeMunicipio(municipio)
   if (!nombreRegion) throw new ErrorHttp(400, 'Elige un municipio de Oaxaca de la lista.')
   const region = await buscarRegionPorNombre(nombreRegion)
   if (!region) throw new ErrorHttp(400, 'La región de ese municipio no existe.')
+  return { tipo, nivel, titulo, descripcion, vigente, municipio, region }
+}
+
+/**
+ * POST /api/alerts/publish   (autoridad aprobada o administrador)
+ * Body: { tipo, nivel, municipio, titulo, descripcion, vigenteHasta (ISO 8601) }
+ * La región sale del municipio. Autoridad y administrador publican solo para municipios de la región de su cuenta.
+ */
+export async function publicar(req, res) {
+  const { tipo, nivel, titulo, descripcion, vigente, municipio, region } = await validarDatos(req.body)
 
   // Una autoridad solo publica si el administrador ya la aprobó (se revisa en BD, no solo en el token).
   // Autoridad y administrador publican solo para municipios de la región de su cuenta; si el administrador
@@ -147,6 +153,73 @@ export async function finalizar(req, res) {
   }
   if (!(await finalizarAlerta(id))) throw new ErrorHttp(409, 'La alerta ya no estaba vigente.')
   res.json({ mensaje: 'Alerta finalizada.' })
+}
+
+const NOMBRE_NIVEL = { critico: 'Crítico', alto: 'Alto', medio: 'Medio', vigilancia: 'Vigilancia' }
+const NOMBRE_TIPO = { sismo: 'Sismo', huracan: 'Huracán', inundacion: 'Inundación', deslizamiento: 'Deslizamiento', otro: 'Otro' }
+
+/**
+ * PATCH /api/alerts/:id   (su autor, o un administrador)
+ * Body: { tipo, nivel, municipio, titulo, descripcion, vigenteHasta } — los mismos campos que al publicar.
+ * Sirve para bajar (o subir) el nivel cuando cambia el riesgo, corregir indicaciones o ajustar la vigencia.
+ * Solo alertas vigentes; el municipio debe seguir en la misma región. Se vuelve a avisar a la región.
+ */
+export async function editar(req, res) {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
+  const antes = await buscarAlertaCompleta(id)
+  if (!antes) throw new ErrorHttp(404, 'La alerta no existe.')
+  const esAdmin = req.usuario.rol === 'administrador'
+  if (!esAdmin && antes.autoridad_id !== req.usuario.id) throw new ErrorHttp(403, 'Solo quien publicó la alerta (o el administrador) puede editarla.')
+  if (!antes.vigente) throw new ErrorHttp(409, 'La alerta ya terminó; publica una nueva si el riesgo volvió.')
+
+  const autor = await buscarPorId(req.usuario.id)
+  if (!esAdmin && autor?.estado_validacion !== 'aprobada') throw new ErrorHttp(403, 'Tu cuenta de autoridad no está aprobada para editar alertas.')
+  // Un administrador con región solo edita alertas de su región (igual que al publicar)
+  if (esAdmin && autor?.region && autor.region !== antes.region) {
+    throw new ErrorHttp(403, `Solo puedes editar alertas de tu región (${autor.region}).`)
+  }
+
+  const nuevo = await validarDatos(req.body)
+  if (nuevo.region.id !== antes.region_id) {
+    throw new ErrorHttp(400, `El municipio debe ser de la misma región de la alerta (${antes.region}).`)
+  }
+
+  // Qué cambió, en palabras, para el aviso a la población
+  const cambios = []
+  if (nuevo.nivel !== antes.nivel) cambios.push(`Nivel: ${NOMBRE_NIVEL[antes.nivel]} → ${NOMBRE_NIVEL[nuevo.nivel]}`)
+  if (nuevo.tipo !== antes.tipo) cambios.push(`Fenómeno: ${NOMBRE_TIPO[antes.tipo]} → ${NOMBRE_TIPO[nuevo.tipo]}`)
+  if (nuevo.municipio !== (antes.municipio ?? '')) cambios.push(`Municipio: ${nuevo.municipio}`)
+  if (nuevo.titulo !== antes.titulo) cambios.push('Título actualizado')
+  if (nuevo.descripcion !== antes.descripcion) cambios.push('Indicaciones actualizadas')
+  if (Math.abs(nuevo.vigente.getTime() - new Date(antes.vigente_hasta).getTime()) >= 60e3) cambios.push('Vigencia actualizada')
+  if (!cambios.length) throw new ErrorHttp(400, 'No cambiaste ningún dato de la alerta.')
+
+  const { notificados } = await editarAlerta(id, {
+    regionId: antes.region_id, municipio: nuevo.municipio, tipo: nuevo.tipo, nivel: nuevo.nivel,
+    titulo: nuevo.titulo, descripcion: nuevo.descripcion, vigenteHasta: nuevo.vigente.toISOString(),
+  })
+  const alerta = await buscarAlerta(id)
+  const resumen = cambios.join(' · ')
+
+  // Primero el push a la región (al instante); luego el aviso al administrador
+  avisarAlertaPorPush(alerta, antes.region_id, { actualizada: true, cambios: resumen })
+    .then(({ entregados, total }) => console.log(`[push] Alerta ${id} actualizada: ${entregados} de ${total} aviso(s) entregados.`))
+    .catch((err) => console.error(`[push] No se pudo avisar la actualización de la alerta ${id}:`, err.message))
+  const admins = await avisarAlertaAAdmins(id, req.usuario.id, true).catch(() => [])
+  avisarAlertaAAdminsPorPush(alerta, admins, { actualizada: true, cambios: resumen }).catch(() => {})
+
+  // Si sube a riesgo alto o crítico, también por correo (como al publicar)
+  let avisosCorreo = 0
+  const grave = (n) => n === 'critico' || n === 'alto'
+  if (grave(nuevo.nivel) && !grave(antes.nivel)) {
+    const destinatarios = await correosParaAviso(antes.region_id, req.usuario.id)
+    avisosCorreo = destinatarios.length
+    enviarAvisoAlerta({ destinatarios, alerta, enlace: `${env.appUrl}/alertas/${id}` })
+      .catch((err) => console.error(`[correo] No se pudo avisar la actualización de la alerta ${id}:`, err.message))
+  }
+  const extra = avisosCorreo ? ` y por correo a ${avisosCorreo}` : ''
+  res.json({ alerta, notificados, cambios, avisosCorreo, mensaje: `Alerta actualizada (${resumen}). Se avisó de nuevo a ${notificados} persona(s)${extra}.` })
 }
 
 /**

@@ -86,6 +86,7 @@ export default function App() {
         <Route path="autoridad" element={<LayoutPanel titulo="Panel de autoridad" enlaces={MENU_AUTORIDAD} />}>
           <Route index element={<PublicarAlerta />} />
           <Route path="alertas" element={<MisAlertas />} />
+          <Route path="alertas/:id/editar" element={<PublicarAlerta />} />
           <Route path="reportes" element={<ReportesCiudadanos />} />
           <Route path="mapa" element={<Mapa />} />
           <Route path="perfil" element={<Perfil />} />

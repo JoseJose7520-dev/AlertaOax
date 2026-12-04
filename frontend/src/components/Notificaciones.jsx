@@ -17,7 +17,9 @@ export default function Notificaciones() {
   const { usuario } = useAuth()
   const { datos, recargar } = useApi(`/notifications?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 15000 })
   // Timbre cuando llega un aviso nuevo con la app abierta; y recarga al instante si llega un push
-  const urgenteNuevo = (datos?.notificaciones ?? []).some((n) => !n.leida && (n.nivel === 'critico' || n.nivel === 'alto'))
+  // El timbre suena según lo más reciente sin leer: el nivel de la alerta, o «alto» si es un reporte ciudadano
+  const nuevo = (datos?.notificaciones ?? []).find((n) => !n.leida)
+  const urgenteNuevo = nuevo?.nivel ?? (nuevo?.reporte_id ? 'alto' : 'aviso')
   useTimbre(datos?.noLeidas, urgenteNuevo)
   useEffect(() => {
     window.addEventListener('alertaoax-aviso', recargar)
@@ -100,7 +102,7 @@ export default function Notificaciones() {
                     <span className="flex items-center gap-2">
                       {n.titulo_aviso
                         ? <span className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte"><Icono nombre={n.tipo_aviso?.startsWith('reporte') ? 'reporte' : 'info'} tam={13} /> {n.tipo_aviso?.startsWith('reporte') ? 'Tu reporte' : 'Tu cuenta'}</span>
-                        : <><InsigniaNivel nivel={n.nivel} />{!n.vigente && <span className="text-nota text-tenue">Terminó</span>}</>}
+                        : <><InsigniaNivel nivel={n.nivel} />{n.actualizada_en && n.vigente && <span className="text-nota font-bold text-acento dark:text-acento-fuerte">Actualizada</span>}{!n.vigente && <span className="text-nota text-tenue">Terminó</span>}</>}
                       {!n.leida && <span className="ml-auto size-2.5 rounded-full bg-acento" aria-label="Sin leer" />}
                     </span>
                     <span className={n.leida ? '' : 'font-bold'}>{n.titulo_aviso ?? n.titulo}</span>
