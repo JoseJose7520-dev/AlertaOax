@@ -327,3 +327,15 @@ ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS oculta BOOLEAN NOT NULL DEFA
 
 -- Edición de alertas: cuándo se actualizó por última vez (nivel, indicaciones, vigencia...)
 ALTER TABLE alertas ADD COLUMN IF NOT EXISTS actualizada_en TIMESTAMPTZ;
+
+-- Cambios de región que hace una autoridad desde «Mi perfil»: quién, de dónde a dónde, por qué y cuándo.
+-- Quedan como registro para el administrador (las alertas de una autoridad dependen de su región).
+CREATE TABLE IF NOT EXISTS cambios_region (
+  id                  SERIAL PRIMARY KEY,
+  usuario_id          INTEGER NOT NULL REFERENCES usuarios (id) ON DELETE CASCADE,
+  region_anterior_id  INTEGER REFERENCES regiones (id),
+  region_nueva_id     INTEGER NOT NULL REFERENCES regiones (id),
+  motivo              VARCHAR(300) NOT NULL,
+  creado_en           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_cambios_region_usuario ON cambios_region (usuario_id, creado_en);

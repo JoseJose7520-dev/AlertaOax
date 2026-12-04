@@ -151,3 +151,31 @@ export async function eliminarCuenta(id) {
     cliente.release()
   }
 }
+
+/** Cuántas veces cambió su región la cuenta en las últimas `horas`. */
+export async function cambiosDeRegionRecientes(usuarioId, horas = 24) {
+  const { rows } = await consulta(
+    'SELECT COUNT(*)::int AS n FROM cambios_region WHERE usuario_id = $1 AND creado_en > NOW() - make_interval(hours => $2)',
+    [usuarioId, horas],
+  )
+  return rows[0].n
+}
+
+/** La autoridad cambia su región: se guarda el cambio y su motivo en la misma transacción. */
+export async function cambiarRegionConMotivo(usuarioId, regionAnteriorId, regionNuevaId, motivo) {
+  const cliente = await pool.connect()
+  try {
+    await cliente.query('BEGIN')
+    await cliente.query('UPDATE usuarios SET region_id = $2 WHERE id = $1', [usuarioId, regionNuevaId])
+    await cliente.query(
+      'INSERT INTO cambios_region (usuario_id, region_anterior_id, region_nueva_id, motivo) VALUES ($1, $2, $3, $4)',
+      [usuarioId, regionAnteriorId, regionNuevaId, motivo],
+    )
+    await cliente.query('COMMIT')
+  } catch (err) {
+    await cliente.query('ROLLBACK')
+    throw err
+  } finally {
+    cliente.release()
+  }
+}

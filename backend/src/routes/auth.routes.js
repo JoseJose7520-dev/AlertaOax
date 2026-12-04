@@ -5,7 +5,7 @@ import { verificarToken } from '../middlewares/verificarToken.js'
 import { bloquearBots } from '../middlewares/antiSpam.js'
 import { registrarAccesoFallido } from '../utils/accesosFallidos.js'
 import {
-  accesoGoogle, cambiarAvisos, cambiarMiPassword, editarPerfil, eliminarMiCuenta, iniciarSesion, olvidePassword, perfilActual, reenviarCodigo,
+  accesoGoogle, cambiarAvisos, cambiarMiPassword, editarPerfil, cambiarMiRegion, eliminarMiCuenta, iniciarSesion, olvidePassword, perfilActual, reenviarCodigo,
   registrar, restablecerPassword, solicitarAutoridad, verificarCorreo,
 } from '../controllers/auth.controller.js'
 
@@ -48,6 +48,7 @@ router.post('/verificar', limitarIntentos, asyncHandler(verificarCorreo))
 router.post('/reenviar-codigo', limitarCorreos, bloquearBots, asyncHandler(reenviarCodigo))
 router.get('/me', verificarToken, asyncHandler(perfilActual))
 router.patch('/perfil', verificarToken, asyncHandler(editarPerfil))
+router.post('/region', limitarIntentos, verificarToken, asyncHandler(cambiarMiRegion))
 router.patch('/avisos', verificarToken, asyncHandler(cambiarAvisos))
 router.post('/password', limitarIntentos, verificarToken, asyncHandler(cambiarMiPassword))
 router.post('/solicitud-autoridad', limitarIntentos, verificarToken, asyncHandler(solicitarAutoridad))

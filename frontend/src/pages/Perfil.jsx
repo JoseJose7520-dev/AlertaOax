@@ -16,11 +16,105 @@ const ROLES = { ciudadano: 'Ciudadano', autoridad: 'Autoridad', administrador: '
 const iniciales = (nombre = '') =>
   nombre.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('') || '?'
 
+const MOTIVO_MIN = 10
+const MOTIVO_MAX = 300
+
+/**
+ * Autoridad: cambiar la región donde trabaja. Pide confirmación y el motivo (queda registrado y le llega al
+ * administrador). Desde ese momento solo publica, edita y termina alertas de la nueva región.
+ */
+function RegionAutoridad() {
+  const { usuario, actualizarUsuario } = useAuth()
+  const [regiones, setRegiones] = useState(REGIONES)
+  const [region, setRegion] = useState(usuario.region ?? '')
+  const [motivo, setMotivo] = useState('')
+  const [preguntando, setPreguntando] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState('')
+  const [exito, setExito] = useState('')
+
+  useEffect(() => {
+    api.get('/regions').then((r) => setRegiones(r.regiones.map((x) => x.nombre))).catch(() => {})
+  }, [])
+
+  const largo = motivo.trim().length
+  const errMotivo = largo < MOTIVO_MIN ? `Escribe el motivo (mínimo ${MOTIVO_MIN} caracteres).` : ''
+  const igual = region === usuario.region
+
+  async function cambiar() {
+    setEnviando(true)
+    setError('')
+    try {
+      const r = await api.post('/auth/region', { region, motivo: motivo.trim(), confirmo: true })
+      actualizarUsuario(r.usuario)
+      setExito(r.mensaje)
+      setMotivo('')
+      setPreguntando(false)
+    } catch (err) {
+      setError(err.message)
+      setPreguntando(false)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <section className="tarjeta flex flex-col gap-4 p-5" aria-labelledby="region-autoridad-titulo">
+      <div className="flex items-start gap-3">
+        <span className="icono-caja size-11 shrink-0 bg-acento-claro text-acento dark:text-acento-fuerte"><Icono nombre="ubicacion" tam={22} /></span>
+        <div>
+          <h2 id="region-autoridad-titulo" className="text-subtitulo font-bold">Región donde trabajas</h2>
+          <p className="text-nota text-tenue">
+            Ahora trabajas en <strong className="text-tinta">{usuario.region ?? 'ninguna región'}</strong>. Solo publicas, editas y terminas
+            alertas de sus municipios y atiendes sus reportes. Si te cambian de adscripción, cámbiala aquí.
+          </p>
+        </div>
+      </div>
+      <label className="etiqueta">
+        Nueva región
+        <select className="campo font-normal" value={region} onChange={(e) => { setRegion(e.target.value); setExito(''); setError('') }}>
+          {regiones.map((r) => <option key={r}>{r}</option>)}
+        </select>
+      </label>
+      {!igual && (
+        <label className="etiqueta">
+          Motivo del cambio
+          <textarea className="campo min-h-24 font-normal" maxLength={MOTIVO_MAX} value={motivo}
+            onChange={(e) => { setMotivo(e.target.value); setError('') }}
+            placeholder="Por ejemplo: me reasignaron a la coordinación regional de la Costa." />
+          <span className="text-nota font-normal text-tenue">{largo}/{MOTIVO_MAX}. Lo verá el administrador.</span>
+        </label>
+      )}
+      <Aviso tipo="error">{error}</Aviso>
+      <Aviso tipo="exito">{exito}</Aviso>
+      <button type="button" className="btn-principal self-start" disabled={igual || Boolean(errMotivo)}
+        onClick={() => { setError(''); setPreguntando(true) }}>
+        Cambiar mi región
+      </button>
+      {!igual && errMotivo && largo > 0 && <p className="text-nota text-tenue">{errMotivo}</p>}
+
+      <Confirmar
+        abierto={preguntando}
+        icono="ubicacion"
+        titulo={`¿Cambiar tu región a ${region}?`}
+        textoConfirmar="Sí, cambiar mi región"
+        enviando={enviando}
+        onConfirmar={cambiar}
+        onCancelar={() => setPreguntando(false)}
+      >
+        <p>Dejarás de manejar las alertas de <strong className="text-tinta">{usuario.region ?? 'tu región actual'}</strong>: las que sigan vigentes las verá el administrador.</p>
+        <p>Desde ahora solo publicarás y editarás alertas de los municipios de <strong className="text-tinta">{region}</strong> y atenderás sus reportes.</p>
+        <p className="rounded-xl bg-hundido p-3 text-nota"><strong>Motivo:</strong> {motivo.trim()}</p>
+      </Confirmar>
+    </section>
+  )
+}
+
 /** Nombre y (solo ciudadano) región. El correo se muestra pero no se cambia: es con el que se entra. */
 function DatosPersonales() {
   const { usuario, actualizarUsuario } = useAuth()
   const esCiudadano = usuario.rol === 'ciudadano'
-  // El ciudadano y el administrador eligen su región; la de una autoridad la cambia el administrador
+  // El ciudadano y el administrador eligen su región aquí; la autoridad usa «Región donde trabajas» (pide motivo)
   const cambiaRegion = esCiudadano || usuario.rol === 'administrador'
   const [nombre, setNombre] = useState(usuario.nombre)
   const [telefono, setTelefono] = useState(usuario.telefono ?? '')
@@ -397,6 +491,7 @@ export default function Perfil() {
       </section>
 
       <DatosPersonales />
+      {usuario.rol === 'autoridad' && <RegionAutoridad />}
       <PanelAvisosDispositivo />
       <AvisosCorreo />
       {usuario.rol === 'ciudadano' && <SolicitudAutoridad />}
