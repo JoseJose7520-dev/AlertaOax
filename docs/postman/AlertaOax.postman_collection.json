@@ -2574,6 +2574,45 @@
           ]
         },
         {
+          "name": "El ciudadano recibe aviso de que atienden su reporte",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tokenCiudadano}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Responde 200\", () => pm.response.to.have.status(200));",
+                  "const avisos = pm.response.json().notificaciones.filter((x) => x.tipo_aviso === \"reporte_estado\");",
+                  "pm.test(\"Tiene el aviso del cambio de estado\", () => pm.expect(avisos.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Marcar el reporte como atendido",
           "request": {
             "method": "PATCH",

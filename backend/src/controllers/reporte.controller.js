@@ -6,7 +6,7 @@ import { actualizarEstado, buscarReporte, crearReporte, eliminarReporte, listarD
 import { generarCsv } from '../utils/csv.js'
 import { municipioMasCercano } from '../utils/municipios.js'
 import { avisarReporte } from '../models/notificacion.model.js'
-import { avisarReportePorPush } from '../utils/avisosPush.js'
+import { avisar, avisarReportePorPush } from '../utils/avisosPush.js'
 
 export const TIPOS_REPORTE = ['inundacion', 'deslave', 'arbol', 'cable', 'vivienda', 'otro']
 export const ESTADOS = ['recibido', 'en_atencion', 'atendido']
@@ -130,17 +130,34 @@ export async function cambiarEstado(req, res) {
   if (!ESTADOS.includes(estado)) throw new ErrorHttp(400, 'Estado inválido.')
   if (nota && nota.length > 500) throw new ErrorHttp(400, 'La nota es muy larga (máximo 500 caracteres).')
 
-  await reporteDeMiRegion(req, id)
+  const antes = await reporteDeMiRegion(req, id)
 
   await actualizarEstado(id, { estado, nota, autoridadId: req.usuario.id })
-  res.json({ reporte: await buscarReporte(id), mensaje: 'Estado del reporte actualizado.' })
+  // Aviso al ciudadano que lo envió (campana y push): así sabe que Protección Civil ya lo está atendiendo
+  if (antes.usuario_id && (antes.estado !== estado || (nota && nota !== antes.nota_autoridad))) {
+    await avisar([antes.usuario_id], {
+      tipo: 'reporte_estado',
+      titulo: `Tu reporte #${id} ahora está «${NOMBRE_ESTADO[estado] ?? estado}»`,
+      cuerpo: nota ? `Nota de Protección Civil: ${nota}` : `${NOMBRE_TIPO[antes.tipo] ?? 'Reporte'}: ${antes.descripcion}`,
+      enlace: '/reportes',
+    })
+  }
+  res.json({ reporte: await buscarReporte(id), mensaje: 'Estado del reporte actualizado. Le avisamos al ciudadano.' })
 }
 
 /** DELETE /api/reports/:id   (autoridad de esa región o administrador): para reportes falsos, de broma o repetidos */
 export async function eliminar(req, res) {
   const id = Number(req.params.id)
   if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
-  await reporteDeMiRegion(req, id)
+  const reporte = await reporteDeMiRegion(req, id)
   await eliminarReporte(id)
-  res.json({ mensaje: `Reporte #${id} eliminado.` })
+  if (reporte.usuario_id) {
+    await avisar([reporte.usuario_id], {
+      tipo: 'reporte_eliminado',
+      titulo: `Protección Civil eliminó tu reporte #${id}`,
+      cuerpo: `${NOMBRE_TIPO[reporte.tipo] ?? 'Reporte'}: ${reporte.descripcion}. Si fue un error, envíalo de nuevo con más detalles.`,
+      enlace: '/reportes',
+    })
+  }
+  res.json({ mensaje: `Reporte #${id} eliminado. Le avisamos al ciudadano.` })
 }

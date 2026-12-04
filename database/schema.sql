@@ -312,3 +312,10 @@ ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS reporte_id INTEGER REFERENCE
 CREATE UNIQUE INDEX IF NOT EXISTS uq_notificaciones_usuario_reporte ON notificaciones (usuario_id, reporte_id) WHERE reporte_id IS NOT NULL;
 -- Municipio del reporte: el más cercano a la ubicación que mandó el ciudadano (dentro de su región)
 ALTER TABLE reportes ADD COLUMN IF NOT EXISTS municipio VARCHAR(120);
+
+-- Avisos generales (no ligados a una alerta ni a un reporte nuevo): cambios en tu reporte, resultado de
+-- tu solicitud de autoridad, permiso retirado, cambio de región, solicitud nueva para el administrador.
+ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS tipo_aviso VARCHAR(30);
+ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS titulo_aviso VARCHAR(160);
+ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS cuerpo_aviso VARCHAR(600);
+ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS enlace VARCHAR(200);

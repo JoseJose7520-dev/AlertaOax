@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { activarAvisos, desactivarAvisos, esIos, instalada, pushDisponible, suscripcionActual } from '../services/push.js'
 import Icono from './Icono.jsx'
+import { tocarTimbre } from '../utils/sonido.js'
 
 /** Estado de las notificaciones push en este dispositivo: 'cargando' | 'activas' | 'apagadas' | 'bloqueadas' | 'no-disponible'. */
 export function useAvisosPush() {
@@ -24,8 +25,10 @@ export function useAvisosPush() {
   async function cambiar() {
     setOcupado(true)
     try {
-      const texto = estado === 'activas' ? await desactivarAvisos() : await activarAvisos()
-      setMensaje({ tipo: 'exito', texto })
+      const activando = estado !== 'activas'
+      const texto = activando ? await activarAvisos() : await desactivarAvisos()
+      setMensaje({ tipo: 'exito', texto: activando ? `${texto} Así suena un aviso.` : texto })
+      if (activando) tocarTimbre() // muestra el timbre de AlertaOax
     } catch (err) {
       setMensaje({ tipo: 'error', texto: err.message })
     } finally {

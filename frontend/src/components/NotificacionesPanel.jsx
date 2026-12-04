@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useApi } from '../hooks/useApi.js'
+import { useTimbre } from '../hooks/useTimbre.js'
 import { api } from '../services/api.js'
 import { TIPOS_ALERTA, TIPOS_REPORTE, haceCuanto } from '../utils/catalogos.js'
 import Icono from './Icono.jsx'
@@ -16,6 +17,13 @@ import InsigniaNivel from './InsigniaNivel.jsx'
 export default function NotificacionesPanel() {
   const { usuario } = useAuth()
   const { datos, recargar } = useApi(`/notifications/panel?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 30000 })
+  // Timbre cuando llega un aviso nuevo con la app abierta; y recarga al instante si llega un push
+  const urgenteNuevo = (datos?.notificaciones ?? []).some((n) => !n.leida && (n.nivel === 'critico' || n.nivel === 'alto'))
+  useTimbre(datos?.noLeidas, urgenteNuevo)
+  useEffect(() => {
+    window.addEventListener('alertaoax-aviso', recargar)
+    return () => window.removeEventListener('alertaoax-aviso', recargar)
+  }, [recargar])
   const [abierto, setAbierto] = useState(false)
   const caja = useRef(null)
 
@@ -72,31 +80,35 @@ export default function NotificacionesPanel() {
           {lista.length === 0 ? (
             <p className="px-4 py-5 text-tenue">
               {usuario?.rol === 'administrador'
-                ? 'Aquí te avisamos de cada alerta que publiquen las autoridades y de los reportes ciudadanos de tu región.'
+                ? 'Aquí te avisamos de cada alerta que publiquen las autoridades, de los reportes ciudadanos de tu región y de cada solicitud de autoridad nueva.'
                 : `Aquí te avisamos de cada reporte ciudadano nuevo en ${usuario?.region ?? 'tu región'}.`}
             </p>
           ) : (
             <ul className="max-h-[60dvh] overflow-y-auto">
               {lista.slice(0, 30).map((n) => {
                 const esReporte = n.reporte_id !== null
+                const esGeneral = Boolean(n.titulo_aviso)
                 return (
                   <li key={n.id} className="border-b border-linea last:border-0">
                     <Link
-                      to={esReporte ? '/autoridad/reportes' : '/autoridad/alertas'}
+                      to={esGeneral ? (n.enlace || '/') : esReporte ? '/autoridad/reportes' : '/autoridad/alertas'}
                       onClick={() => abrirAviso(n)}
                       className={`flex flex-col gap-1 px-4 py-3 text-tinta no-underline hover:bg-acento-suave ${n.leida ? '' : 'bg-acento-suave'}`}
                     >
                       <span className="flex items-center gap-2">
-                        {esReporte
+                        {esGeneral
+                          ? <span className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte"><Icono nombre={n.tipo_aviso === 'solicitud_nueva' ? 'escudo' : 'info'} tam={13} /> {n.tipo_aviso === 'solicitud_nueva' ? 'Solicitud de autoridad' : 'Tu cuenta'}</span>
+                          : esReporte
                           ? <span className="inline-flex items-center gap-1 rounded-full bg-riesgo-alto-fondo px-2 py-0.5 text-mini font-bold text-riesgo-alto-texto"><Icono nombre="reporte" tam={13} /> Reporte ciudadano</span>
                           : <><span className="rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte">Alerta publicada</span><InsigniaNivel nivel={n.nivel} /></>}
                         {!n.leida && <span className="ml-auto size-2.5 rounded-full bg-acento" aria-label="Sin leer" />}
                       </span>
                       <span className={n.leida ? '' : 'font-bold'}>
-                        {esReporte ? `${TIPOS_REPORTE[n.tipo_reporte] ?? 'Incidente'}: ${n.descripcion}` : n.titulo}
+                        {esGeneral ? n.titulo_aviso : esReporte ? `${TIPOS_REPORTE[n.tipo_reporte] ?? 'Incidente'}: ${n.descripcion}` : n.titulo}
                       </span>
+                      {esGeneral && n.cuerpo_aviso && <span className="text-nota text-tinta-suave">{n.cuerpo_aviso}</span>}
                       <span className="text-nota text-tenue">
-                        {esReporte
+                        {esGeneral ? 'AlertaOax' : esReporte
                           ? `${n.municipio_reporte ? `${n.municipio_reporte}, ` : ''}${n.region_reporte}`
                           : `${TIPOS_ALERTA[n.tipo] ?? ''} · ${n.municipio ? `${n.municipio}, ` : ''}${n.region_alerta}`} · {haceCuanto(n.creada_en)}
                       </span>
