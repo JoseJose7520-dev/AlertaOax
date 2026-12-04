@@ -191,7 +191,14 @@ function limitesDeAlerta(a) {
 }
 
 /** Tarjeta de una alerta activa en el mapa: nivel, lugar, vigencia y radios de su zona. */
-function TarjetaAlertaMapa({ a, activa, onVer, enlace }) {
+const ZONA_TEXTO = {
+  fuera: { texto: 'Fuera de la zona afectada', clase: 'text-ok-texto' },
+  verde: { texto: 'En zona verde (peligro menor)', clase: 'text-ok-texto' },
+  naranja: { texto: 'En zona naranja (peligro moderado)', clase: 'text-riesgo-alto-texto' },
+  roja: { texto: 'En zona roja (peligro mayor)', clase: 'text-riesgo-critico-texto' },
+}
+
+function TarjetaAlertaMapa({ a, activa, onVer, enlace, refugios, onRefugios, onVerRefugio }) {
   return (
     <article id={`alerta-mapa-${a.id}`} className={`tarjeta flex scroll-mt-32 flex-col gap-2 border-l-4 border-l-riesgo-critico p-4 ${activa ? 'ring-2 ring-riesgo-critico' : ''}`}>
       <span className="flex flex-wrap items-center gap-2"><InsigniaNivel nivel={a.nivel} /><span className="text-nota text-tenue">{TIPOS_ALERTA[a.tipo] ?? a.tipo}</span></span>
@@ -205,10 +212,41 @@ function TarjetaAlertaMapa({ a, activa, onVer, enlace }) {
         <li className="rounded-full px-2 py-0.5 text-white" style={{ background: '#16A34A' }}>Zona afectada: {a.radios.zonaAfectada} km</li>
       </ul>
       {a.epicentro?.aproximado && <p className="text-mini text-tenue">Alerta sin municipio: se ubica en el centro de la región.</p>}
+      <button type="button" onClick={onRefugios} disabled={refugios?.cargando} className="btn-principal min-h-12 text-texto">
+        <Icono nombre="navegar" tam={20} peso="fill" /> {refugios?.cargando ? 'Buscando refugios…' : 'Cómo llegar al refugio más cercano'}
+      </button>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={onVer} className="btn-neutro min-h-10 text-nota"><Icono nombre="mira" tam={18} /> Ver zona en el mapa</button>
         {enlace && <Link to={enlace} className="btn-neutro min-h-10 text-nota">Ver indicaciones</Link>}
       </div>
+      {refugios?.error && <p className="text-nota font-semibold text-riesgo-critico-texto">{refugios.error}</p>}
+      {refugios?.opciones && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-hundido p-3">
+          <p className="text-nota font-bold">
+            {refugios.opciones.length
+              ? `${refugios.opciones.length === 1 ? 'Refugio más cercano' : `Los ${refugios.opciones.length} refugios más cercanos`} ${refugios.desdeTi ? 'a ti' : 'a la zona'}, fuera de la zona roja:`
+              : 'No hay refugios registrados fuera de la zona roja en esta región. Llama al 911.'}
+          </p>
+          {!refugios.desdeTi && <p className="text-mini text-tenue">No pudimos usar tu ubicación; se ordenaron desde el epicentro. Activa la ubicación para ver tu distancia.</p>}
+          <ol className="flex flex-col gap-2">
+            {refugios.opciones.map((r, i) => (
+              <li key={r.id} className="flex flex-col gap-1.5 rounded-xl border border-linea bg-superficie p-3">
+                <span className="flex items-baseline justify-between gap-2">
+                  <strong className="leading-snug">{i + 1}. {r.nombre}</strong>
+                  {refugios.desdeTi && <span className="shrink-0 text-nota font-bold">{textoDistancia(r.km)}</span>}
+                </span>
+                <span className="text-nota text-tenue">{r.direccion}</span>
+                <span className={`text-nota font-semibold ${ZONA_TEXTO[r.zona].clase}`}>{ZONA_TEXTO[r.zona].texto} · a {textoDistancia(r.kmEpicentro)} del epicentro</span>
+                <span className="flex flex-wrap gap-2">
+                  <a href={enlaceRuta(r)} target="_blank" rel="noreferrer" className="btn-principal min-h-10 flex-1 text-nota"><Icono nombre="navegar" tam={18} peso="fill" /> Cómo llegar</a>
+                  <button type="button" onClick={() => onVerRefugio(r.id)} className="btn-neutro min-h-10 text-nota">Ver en el mapa</button>
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="text-mini text-tenue">Los refugios solo abren en una emergencia: antes de ir, llama al <a href="tel:911" className="font-bold">911</a> para confirmar cuál está funcionando.</p>
+        </div>
+      )}
     </article>
   )
 }
@@ -277,7 +315,7 @@ export default function Mapa() {
   const albergues = useApi(`/shelters?region=${filtro}`)
   const zonas = useApi(`/risk-zones?region=${filtro}`)
   // Alertas vigentes con su epicentro y radios; se actualiza cada minuto
-  const alertasApi = useApi(`/alerts/mapa?region=${encodeURIComponent(region ?? '')}`, { intervalo: 60000 })
+  const alertasApi = useApi(`/alerts/mapa?region=${encodeURIComponent(region ?? '')}`, { intervalo: 30000 })
   const listaAlertas = (alertasApi.datos?.alertas ?? []).filter((a) => a.epicentro)
   const alertaElegida = listaAlertas.find((a) => a.id === alertaSel) ?? null
   const ambitoAlertas = rol === 'administrador' ? 'todo Oaxaca' : rol === 'autoridad' ? `${region} y regiones vecinas` : region
@@ -294,9 +332,9 @@ export default function Mapa() {
   const elegido = lista.find((a) => a.id === seleccion) ?? lista[0] ?? null
 
   const vista = useMemo(() => {
-    // Con ubicación: encuadra a la persona y al albergue más cercano
-    if (ubicacion && lista[0] && !alertaElegida) {
-      return { limites: [[ubicacion.latitud, ubicacion.longitud], [lista[0].latitud, lista[0].longitud]] }
+    // Con ubicación: encuadra a la persona y al albergue elegido (o el más cercano)
+    if (ubicacion && elegido && !alertaElegida) {
+      return { limites: [[ubicacion.latitud, ubicacion.longitud], [elegido.latitud, elegido.longitud]] }
     }
     if (alertaElegida) return { limites: limitesDeAlerta(alertaElegida) }
     if (ubicacion) return { centro: [ubicacion.latitud, ubicacion.longitud], zoom: 13 }
@@ -311,10 +349,32 @@ export default function Mapa() {
   const alertaEnPunto = punto ? zonaDeAlertaEn(punto, listaAlertas) : null
   const alertaTuya = ubicacion ? zonaDeAlertaEn(ubicacion, listaAlertas) : null
 
+  // «Ver zona en el mapa»: encuadra la zona y lleva la pantalla al mapa (en celular el mapa queda arriba de la lista)
   function verAlerta(id) {
     setAlertaSel(id)
     setSeleccion(null)
-    requestAnimationFrame(() => document.getElementById(`alerta-mapa-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    requestAnimationFrame(() => document.getElementById('mapa-alertaoax')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  }
+
+  // «Cómo llegar al refugio más cercano»: los 3 refugios más cercanos a la persona que estén fuera de la zona roja
+  const [refugios, setRefugios] = useState({})
+  async function buscarRefugios(a) {
+    setRefugios((r) => ({ ...r, [a.id]: { cargando: true } }))
+    let desde = ubicacion
+    if (!desde) {
+      try { desde = await obtenerUbicacion(); setUbicacion(desde) } catch { desde = null }
+    }
+    const base = albergues.datos?.albergues ?? []
+    const opciones = base
+      .map((r) => {
+        const kmEpicentro = distanciaKm(r, a.epicentro)
+        const zona = kmEpicentro <= a.radios.rojo ? 'roja' : kmEpicentro <= a.radios.naranja ? 'naranja' : kmEpicentro <= a.radios.zonaAfectada ? 'verde' : 'fuera'
+        return { ...r, kmEpicentro, zona, km: desde ? distanciaKm(desde, r) : kmEpicentro }
+      })
+      .filter((r) => r.zona !== 'roja')
+      .sort((x, y) => x.km - y.km)
+      .slice(0, 3)
+    setRefugios((r) => ({ ...r, [a.id]: { opciones, desdeTi: Boolean(desde) } }))
   }
 
   async function usarMiUbicacion() {
@@ -360,8 +420,8 @@ export default function Mapa() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
         <div className="flex flex-col gap-3 lg:sticky lg:top-28">
-        <div className="relative -mx-4 h-[52dvh] min-h-80 overflow-hidden border-y border-linea shadow-tarjeta sm:mx-0 sm:rounded-3xl sm:border lg:h-[calc(100dvh-14rem)] lg:min-h-[28rem]">
-          <MapContainer center={vista.centro ?? CENTRO_OAXACA} zoom={vista.zoom ?? 9} className="h-full w-full" scrollWheelZoom={false}>
+        <div id="mapa-alertaoax" className="relative -mx-4 scroll-mt-28 h-[52dvh] min-h-80 overflow-hidden border-y border-linea shadow-tarjeta sm:mx-0 sm:rounded-3xl sm:border lg:h-[calc(100dvh-14rem)] lg:min-h-[28rem]">
+          <MapContainer center={vista.centro ?? CENTRO_OAXACA} zoom={vista.zoom ?? 9} className="h-full w-full" scrollWheelZoom>
             <MoverMapa centro={vista.centro} zoom={vista.zoom} limites={vista.limites} />
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -454,7 +514,9 @@ export default function Mapa() {
             {alertasApi.datos && listaAlertas.length === 0 && <p className="tarjeta p-4 text-tenue">No hay alertas activas en {ambitoAlertas}.</p>}
             {listaAlertas.map((a) => (
               <TarjetaAlertaMapa key={a.id} a={a} activa={alertaSel === a.id} onVer={() => verAlerta(a.id)}
-                enlace={rol === 'ciudadano' ? `/alertas/${a.id}` : null} />
+                enlace={rol === 'ciudadano' ? `/alertas/${a.id}` : null}
+                refugios={refugios[a.id]} onRefugios={() => buscarRefugios(a)}
+                onVerRefugio={(id) => { setAlertaSel(null); setSeleccion(id); requestAnimationFrame(() => document.getElementById('mapa-alertaoax')?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }} />
             ))}
           </section>
         )}

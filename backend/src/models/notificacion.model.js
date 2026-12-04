@@ -11,7 +11,7 @@ export async function listarDeUsuario(usuarioId) {
      LEFT JOIN alertas a ON a.id = n.alerta_id
      JOIN usuarios u     ON u.id = n.usuario_id
      -- alertas de la región actual de la cuenta y avisos generales (su reporte, su solicitud, su región)
-     WHERE n.usuario_id = $1 AND ((a.id IS NOT NULL AND a.region_id = u.region_id) OR n.titulo_aviso IS NOT NULL)
+     WHERE n.usuario_id = $1 AND NOT n.oculta AND ((a.id IS NOT NULL AND a.region_id = u.region_id) OR n.titulo_aviso IS NOT NULL)
      ORDER BY n.creada_en DESC
      LIMIT 50`,
     [usuarioId],
@@ -23,7 +23,7 @@ export async function contarNoLeidas(usuarioId) {
   const { rows } = await consulta(
     `SELECT COUNT(*)::int AS total
      FROM notificaciones n LEFT JOIN alertas a ON a.id = n.alerta_id JOIN usuarios u ON u.id = n.usuario_id
-     WHERE n.usuario_id = $1 AND n.leida = FALSE AND ((a.id IS NOT NULL AND a.region_id = u.region_id) OR n.titulo_aviso IS NOT NULL)`,
+     WHERE n.usuario_id = $1 AND n.leida = FALSE AND NOT n.oculta AND ((a.id IS NOT NULL AND a.region_id = u.region_id) OR n.titulo_aviso IS NOT NULL)`,
     [usuarioId],
   )
   return rows[0].total
@@ -80,7 +80,7 @@ export async function listarDePanel(usuarioId) {
   const { rows } = await consulta(
     `SELECT n.id, n.leida, n.creada_en,
             a.id AS alerta_id, a.titulo, a.nivel, a.tipo, a.municipio, ra.nombre AS region_alerta,
-            rp.id AS reporte_id, rp.tipo AS tipo_reporte, rp.descripcion, rp.municipio AS municipio_reporte,
+            rp.id AS reporte_id, rp.tipo AS tipo_reporte, rp.tipo_otro, rp.descripcion, rp.municipio AS municipio_reporte,
             rr.nombre AS region_reporte, rp.estado,
             n.tipo_aviso, n.titulo_aviso, n.cuerpo_aviso, n.enlace
      FROM notificaciones n
@@ -88,7 +88,7 @@ export async function listarDePanel(usuarioId) {
      LEFT JOIN regiones ra ON ra.id = a.region_id
      LEFT JOIN reportes rp ON rp.id = n.reporte_id
      LEFT JOIN regiones rr ON rr.id = rp.region_id
-     WHERE n.usuario_id = $1 AND (a.id IS NULL OR a.autoridad_id <> $1) AND (a.id IS NOT NULL OR rp.id IS NOT NULL OR n.titulo_aviso IS NOT NULL)
+     WHERE n.usuario_id = $1 AND NOT n.oculta AND (a.id IS NULL OR a.autoridad_id <> $1) AND (a.id IS NOT NULL OR rp.id IS NOT NULL OR n.titulo_aviso IS NOT NULL)
      ORDER BY n.creada_en DESC
      LIMIT 50`,
     [usuarioId],
@@ -99,7 +99,7 @@ export async function listarDePanel(usuarioId) {
 export async function contarNoLeidasPanel(usuarioId) {
   const { rows } = await consulta(
     `SELECT COUNT(*)::int AS total FROM notificaciones n LEFT JOIN alertas a ON a.id = n.alerta_id
-     WHERE n.usuario_id = $1 AND NOT n.leida AND (a.id IS NULL OR a.autoridad_id <> $1)`,
+     WHERE n.usuario_id = $1 AND NOT n.leida AND NOT n.oculta AND (a.id IS NULL OR a.autoridad_id <> $1)`,
     [usuarioId],
   )
   return rows[0].total
@@ -124,4 +124,10 @@ export async function crearAviso(usuarioIds, { tipo, titulo, cuerpo = null, enla
 export async function idsAdministradores() {
   const { rows } = await consulta("SELECT id FROM usuarios WHERE rol = 'administrador' AND activo")
   return rows.map((r) => r.id)
+}
+
+/** «Limpiar notificaciones»: las oculta de la campana de esta cuenta (siguen contando en las métricas). */
+export async function limpiarDeUsuario(usuarioId) {
+  const { rowCount } = await consulta('UPDATE notificaciones SET oculta = TRUE, leida = TRUE WHERE usuario_id = $1 AND NOT oculta', [usuarioId])
+  return rowCount
 }

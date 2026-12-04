@@ -319,3 +319,8 @@ ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS tipo_aviso VARCHAR(30);
 ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS titulo_aviso VARCHAR(160);
 ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS cuerpo_aviso VARCHAR(600);
 ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS enlace VARCHAR(200);
+
+-- Reporte «Otro»: el ciudadano describe en pocas palabras qué tipo de incidente es (p. ej. «Fuga de gas»)
+ALTER TABLE reportes ADD COLUMN IF NOT EXISTS tipo_otro VARCHAR(80);
+-- «Limpiar notificaciones»: se ocultan de la campana sin borrarlas (siguen contando en las métricas)
+ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS oculta BOOLEAN NOT NULL DEFAULT FALSE;

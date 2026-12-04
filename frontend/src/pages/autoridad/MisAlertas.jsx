@@ -71,7 +71,7 @@ export default function MisAlertas() {
   const { usuario } = useAuth()
   const esAdmin = usuario?.rol === 'administrador'
   // Se recarga sola cada minuto: así una alerta que ya venció no se queda marcada como «Vigente»
-  const { datos, cargando, error, recargar } = useApi('/alerts/panel', { intervalo: 60_000 })
+  const { datos, cargando, error, recargar } = useApi('/alerts/panel', { intervalo: 30_000 })
   const [ahora, setAhora] = useState(() => Date.now())
   useEffect(() => {
     const reloj = setInterval(() => setAhora(Date.now()), 30_000)

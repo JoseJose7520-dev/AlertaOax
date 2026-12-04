@@ -2,7 +2,9 @@ import { Router } from 'express'
 import ErrorHttp from '../utils/ErrorHttp.js'
 import { asyncHandler } from '../utils/asyncHandler.js'
 import { verificarToken } from '../middlewares/verificarToken.js'
-import { contarNoLeidas, contarNoLeidasPanel, listarDePanel, listarDeUsuario, marcarLeida, marcarTodasLeidas } from '../models/notificacion.model.js'
+import { contarNoLeidas, contarNoLeidasPanel, limpiarDeUsuario, listarDePanel, listarDeUsuario, marcarLeida, marcarTodasLeidas } from '../models/notificacion.model.js'
+import { enviarATodas } from '../utils/avisosPush.js'
+import { suscripcionesDeUsuarios } from '../models/push.model.js'
 import { verificarRol } from '../middlewares/verificarRol.js'
 import { borrarSuscripcion, guardarSuscripcion } from '../models/push.model.js'
 import { clavesVapid } from '../utils/webpush.js'
@@ -49,6 +51,33 @@ router.post('/push', asyncHandler(async (req, res) => {
 router.delete('/push', asyncHandler(async (req, res) => {
   if (typeof req.body?.endpoint === 'string') await borrarSuscripcion(req.body.endpoint, req.usuario.id)
   res.json({ mensaje: 'Ya no recibirás avisos en este dispositivo.' })
+}))
+
+// POST /api/notifications/push/prueba  →  manda una notificación de prueba a los dispositivos de la cuenta
+router.post('/push/prueba', asyncHandler(async (req, res) => {
+  const suscripciones = await suscripcionesDeUsuarios([req.usuario.id])
+  if (!suscripciones.length) {
+    throw new ErrorHttp(409, 'Este dispositivo todavía no tiene las notificaciones activadas. Toca la campana tachada para activarlas.')
+  }
+  const r = await enviarATodas(suscripciones, {
+    titulo: 'AlertaOax · Notificación de prueba',
+    cuerpo: 'Si ves esto, las alertas te llegarán a este dispositivo aunque la app esté cerrada.',
+    url: '/',
+    id: `prueba-${Date.now()}`,
+    urgente: true,
+  }, 'high')
+  res.json({
+    ...r,
+    mensaje: r.entregados
+      ? `Enviada a ${r.entregados} de ${r.total} dispositivo(s). Debe llegarte en unos segundos.`
+      : `No se pudo entregar (${r.codigos.join(', ')}). Desactiva y vuelve a activar las notificaciones en este dispositivo.`,
+  })
+}))
+
+// DELETE /api/notifications   «Limpiar notificaciones»: vacía la campana de esta cuenta
+router.delete('/', asyncHandler(async (req, res) => {
+  const total = await limpiarDeUsuario(req.usuario.id)
+  res.json({ mensaje: total ? `Se limpiaron ${total} aviso(s).` : 'No había avisos por limpiar.' })
 }))
 
 // PATCH /api/notifications/leer-todas

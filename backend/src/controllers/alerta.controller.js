@@ -67,6 +67,12 @@ export async function publicar(req, res) {
   })
   const alerta = await buscarAlerta(alertaId)
 
+  // LO PRIMERO: notificación push a los celulares y navegadores de la región, al instante y con prioridad
+  // alta (sale antes que los correos y los avisos al administrador; quien publica no espera)
+  avisarAlertaPorPush(alerta, region.id)
+    .then(({ entregados, total }) => console.log(`[push] Alerta ${alertaId}: ${entregados} de ${total} aviso(s) entregados.`))
+    .catch((err) => console.error(`[push] No se pudo avisar la alerta ${alertaId}:`, err.message))
+
   // El administrador recibe aviso de toda alerta que publiquen las autoridades (supervisión)
   const admins = await avisarAlertaAAdmins(alertaId, req.usuario.id).catch((err) => {
     console.error(`[aviso] No se pudo avisar al administrador de la alerta ${alertaId}:`, err.message)
@@ -74,11 +80,6 @@ export async function publicar(req, res) {
   })
   avisarAlertaAAdminsPorPush(alerta, admins)
     .catch((err) => console.error(`[push] No se pudo avisar al administrador de la alerta ${alertaId}:`, err.message))
-
-  // Notificación push a los celulares y navegadores de la región (en segundo plano)
-  avisarAlertaPorPush(alerta, region.id)
-    .then(({ entregados, total }) => console.log(`[push] Alerta ${alertaId}: ${entregados} de ${total} aviso(s) entregados.`))
-    .catch((err) => console.error(`[push] No se pudo avisar la alerta ${alertaId}:`, err.message))
 
   // Alertas críticas y altas: además se avisa por correo (en segundo plano, sin hacer esperar a quien publica)
   let avisosCorreo = 0

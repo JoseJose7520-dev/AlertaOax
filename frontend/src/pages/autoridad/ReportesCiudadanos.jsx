@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useApi } from '../../hooks/useApi.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { api, descargarArchivo } from '../../services/api.js'
-import { ESTADOS_REPORTE, ICONO_TIPO, TIPOS_REPORTE, fechaCorta } from '../../utils/catalogos.js'
+import { ESTADOS_REPORTE, ICONO_TIPO, fechaCorta, nombreTipoReporte } from '../../utils/catalogos.js'
 import { enlaceRuta } from '../../utils/geo.js'
 import Aviso from '../../components/Aviso.jsx'
 import Cargando from '../../components/Cargando.jsx'
@@ -67,7 +67,7 @@ function Reporte({ reporte, alActualizar }) {
         <div className="flex items-start gap-3">
           <span className="icono-caja size-11 bg-acento-claro text-acento dark:text-acento-fuerte"><Icono nombre={ICONO_TIPO[reporte.tipo]} tam={24} /></span>
           <div className="flex flex-col gap-0.5">
-            <h2 className="font-bold">{TIPOS_REPORTE[reporte.tipo]} <span className="rotulo text-tenue">#{reporte.id}</span></h2>
+            <h2 className="font-bold">{nombreTipoReporte(reporte.tipo, reporte.tipo_otro)} <span className="rotulo text-tenue">#{reporte.id}</span></h2>
             <span className="text-nota text-tenue">
               {reporte.ciudadano} · {fechaCorta(reporte.creado_en)}
               {reporte.telefono_ciudadano && (
