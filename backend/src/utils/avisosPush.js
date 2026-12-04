@@ -1,5 +1,6 @@
 import { enviarPush } from './webpush.js'
 import { borrarSuscripcion, suscripcionesDeRegion, suscripcionesDeUsuarios } from '../models/push.model.js'
+import { crearAviso } from '../models/notificacion.model.js'
 
 const NIVEL = { critico: 'Riesgo crítico', alto: 'Riesgo alto', medio: 'Riesgo medio', vigilancia: 'Vigilancia' }
 const TIPO = { sismo: 'Sismo', huracan: 'Huracán', inundacion: 'Inundación', deslizamiento: 'Deslizamiento', otro: 'Alerta' }
@@ -51,6 +52,22 @@ export async function avisarReportePorPush(reporte, usuarioIds) {
     cuerpo: `${String(reporte.descripcion ?? '').slice(0, 160)}${reporte.referencia ? `\nLugar: ${reporte.referencia}` : ''}`,
     url: '/autoridad/reportes',
     id: `r${reporte.id}`,
+    urgente: true,
   }
   return enviarATodas(await suscripcionesDeUsuarios(usuarioIds), datos, 'high')
+}
+
+/**
+ * Aviso general: queda en la campana de cada cuenta y llega como notificación push a sus celulares
+ * y navegadores. Nunca hace fallar la acción que lo provocó (si falla, solo se registra en el log).
+ */
+export async function avisar(usuarioIds, { tipo, titulo, cuerpo = null, enlace = '/', urgente = false }) {
+  try {
+    const ids = await crearAviso(usuarioIds, { tipo, titulo, cuerpo, enlace })
+    if (!ids.length) return
+    enviarATodas(await suscripcionesDeUsuarios(ids), { titulo, cuerpo: cuerpo ?? '', url: enlace, id: `${tipo}-${Date.now()}`, tipo, urgente }, urgente ? 'high' : 'normal')
+      .catch((err) => console.error(`[push] Aviso «${tipo}»:`, err.message))
+  } catch (err) {
+    console.error(`[aviso] No se pudo crear el aviso «${tipo}»:`, err.message)
+  }
 }

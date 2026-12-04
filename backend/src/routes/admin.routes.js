@@ -7,6 +7,7 @@ import { env } from '../config/env.js'
 import { enviarResultadoAutoridad } from '../utils/correo.js'
 import { resumenAccesosFallidos } from '../models/seguridad.model.js'
 import { MOTIVOS } from '../utils/accesosFallidos.js'
+import { avisar } from '../utils/avisosPush.js'
 import { buscarRegionPorNombre } from '../models/region.model.js'
 import { cambiarActivo, cambiarRegion, listarAutoridades, listarUsuarios, obtenerMetricas, retirarAutoridad, validarAutoridad } from '../models/admin.model.js'
 
@@ -52,6 +53,17 @@ router.patch('/users/:id/region', asyncHandler(async (req, res) => {
   if (!region) throw new ErrorHttp(400, 'Elige una región válida.')
   const usuario = await cambiarRegion(id, region.id)
   if (!usuario) throw new ErrorHttp(404, 'La cuenta no existe.')
+  if (id !== req.usuario.id) {
+    await avisar([id], {
+      tipo: 'region_cambiada',
+      titulo: `Tu región ahora es ${usuario.region}`,
+      cuerpo: usuario.rol === 'autoridad'
+        ? `El administrador cambió tu región. Desde ahora publicas alertas en los municipios de ${usuario.region} y atiendes sus reportes.`
+        : `El administrador cambió tu región. Desde ahora ves las alertas, el mapa y los albergues de ${usuario.region}.`,
+      enlace: '/',
+      urgente: true,
+    })
+  }
   res.json({ usuario, mensaje: `${usuario.nombre} ahora pertenece a la región ${usuario.region}.` })
 }))
 
@@ -80,6 +92,9 @@ router.put('/authorities/:id/validate', asyncHandler(async (req, res) => {
     enviarResultadoAutoridad({ para: persona.correo, nombre: persona.nombre, region: persona.region, aprobada: decision === 'aprobada', enlace: env.appUrl })
       .catch((err) => console.error('[correo] No se pudo avisar el resultado de la solicitud:', err.message))
   }
+  await avisar([id], decision === 'aprobada'
+    ? { tipo: 'solicitud_resultado', titulo: '¡Tu cuenta de autoridad fue aprobada!', cuerpo: `Ya puedes publicar alertas para los municipios de ${persona.region ?? 'tu región'} y atender sus reportes. Cierra sesión y vuelve a entrar si no ves el panel.`, enlace: '/', urgente: true }
+    : { tipo: 'solicitud_resultado', titulo: 'Tu solicitud de autoridad no fue aprobada', cuerpo: 'Tu cuenta sigue activa como ciudadano. Puedes enviar otra solicitud desde Mi perfil.', enlace: '/perfil' })
   res.json({
     mensaje: decision === 'aprobada'
       ? 'Autoridad aprobada. Le avisamos por correo y ya puede publicar alertas.'
@@ -94,6 +109,13 @@ router.patch('/authorities/:id/retirar', asyncHandler(async (req, res) => {
   if (!Number.isInteger(id) || id <= 0) throw new ErrorHttp(400, 'Identificador inválido.')
   const persona = await retirarAutoridad(id, req.usuario.id)
   if (!persona) throw new ErrorHttp(404, 'Esa cuenta no es una autoridad aprobada.')
+  await avisar([id], {
+    tipo: 'permiso_retirado',
+    titulo: 'Se retiró tu permiso de autoridad',
+    cuerpo: 'Ya no puedes publicar alertas ni atender reportes. Tu cuenta sigue activa como ciudadano. Si crees que es un error, contacta al administrador.',
+    enlace: '/',
+    urgente: true,
+  })
   res.json({ mensaje: `Se retiró el permiso de autoridad a ${persona.nombre}. Su cuenta sigue activa como ciudadano.` })
 }))
 

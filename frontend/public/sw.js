@@ -1,7 +1,7 @@
 // Service worker de AlertaOax (PWA).
 //  1) Guarda la «cáscara» de la app para que abra aunque falle el internet.
 //  2) Recibe las notificaciones push de alertas y las muestra como una app del celular.
-const VERSION = 'alertaoax-v1'
+const VERSION = 'alertaoax-v2'
 const CASCARA = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/icono-192.png', '/icono-512.png', '/insignia-96.png']
 
 self.addEventListener('install', (evento) => {
@@ -47,8 +47,11 @@ self.addEventListener('fetch', (evento) => {
 self.addEventListener('push', (evento) => {
   let datos = {}
   try { datos = evento.data ? evento.data.json() : {} } catch { datos = { cuerpo: evento.data?.text() } }
-  const urgente = datos.nivel === 'critico' || datos.nivel === 'alto'
-  evento.waitUntil(
+  const urgente = datos.nivel === 'critico' || datos.nivel === 'alto' || datos.urgente === true
+  // Con la app abierta, se avisa a la página para que suene el timbre de AlertaOax y recargue la campana
+  const avisarPaginas = self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((ventanas) => ventanas.forEach((v) => v.postMessage({ tipo: 'alertaoax-push', urgente })))
+  evento.waitUntil(Promise.all([avisarPaginas,
     self.registration.showNotification(datos.titulo || 'AlertaOax: nueva alerta', {
       body: datos.cuerpo || 'Hay una alerta nueva para tu región.',
       icon: '/icono-192.png',
@@ -56,11 +59,14 @@ self.addEventListener('push', (evento) => {
       tag: datos.id ? `alerta-${datos.id}` : 'alertaoax',
       renotify: true,
       requireInteraction: urgente,
-      vibrate: urgente ? [400, 150, 400, 150, 400] : [200, 100, 200],
+      // Vibración propia de AlertaOax: larga y repetida si es urgente, «din-don» corto si no
+      vibrate: urgente ? [600, 200, 600, 200, 600, 200, 600] : [250, 120, 250],
       data: { url: datos.url || '/' },
-      actions: [{ action: 'ver', title: 'Ver indicaciones' }],
+      silent: false, // usa el sonido de notificación del celular
+      timestamp: Date.now(),
+      actions: [{ action: 'ver', title: datos.nivel ? 'Ver indicaciones' : 'Abrir' }],
     }),
-  )
+  ]))
 })
 
 // Al tocar la notificación: abre la alerta (reutiliza la ventana de la app si ya está abierta)

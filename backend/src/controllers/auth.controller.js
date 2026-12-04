@@ -14,6 +14,8 @@ import { enviarCodigoVerificacion, enviarRecuperacion } from '../utils/correo.js
 import { verificarCredencialGoogle } from '../utils/google.js'
 import { errorInstitucion, errorNombre, errorPassword } from '../utils/validaciones.js'
 import { registrarAccesoFallido } from '../utils/accesosFallidos.js'
+import { avisar } from '../utils/avisosPush.js'
+import { idsAdministradores } from '../models/notificacion.model.js'
 
 const COSTO_BCRYPT = 10
 const REGEX_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -402,6 +404,14 @@ export async function solicitarAutoridad(req, res) {
   if (usuario?.estado_validacion === 'pendiente') throw new ErrorHttp(409, 'Ya tienes una solicitud en revisión.')
   if (!usuario?.region) throw new ErrorHttp(400, 'Elige primero tu región en «Mi perfil».')
   await guardarSolicitudAutoridad(req.usuario.id, institucion)
+  // Aviso a los administradores: una solicitud pendiente no debe pasar desapercibida
+  await avisar(await idsAdministradores(), {
+    tipo: 'solicitud_nueva',
+    titulo: `Nueva solicitud de autoridad: ${usuario.nombre}`,
+    cuerpo: `${institucion} · Región ${usuario.region ?? 'sin región'}. Verifícala antes de aprobarla.`,
+    enlace: '/admin/autoridades',
+    urgente: true,
+  })
   res.status(201).json({
     mensaje: `Enviamos tu solicitud para ser autoridad en ${usuario.region}. Te avisaremos por correo cuando el administrador la revise.`,
     usuario: datosPublicos(await buscarPorId(req.usuario.id)),

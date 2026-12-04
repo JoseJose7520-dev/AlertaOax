@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useApi } from '../hooks/useApi.js'
+import { useTimbre } from '../hooks/useTimbre.js'
 import { api } from '../services/api.js'
 import { haceCuanto } from '../utils/catalogos.js'
 import Icono from './Icono.jsx'
@@ -15,6 +16,13 @@ export default function Notificaciones() {
   // Avisos de la región de la cuenta; la región va en la ruta para recargar al cambiarla en «Mi perfil»
   const { usuario } = useAuth()
   const { datos, recargar } = useApi(`/notifications?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 60000 })
+  // Timbre cuando llega un aviso nuevo con la app abierta; y recarga al instante si llega un push
+  const urgenteNuevo = (datos?.notificaciones ?? []).some((n) => !n.leida && (n.nivel === 'critico' || n.nivel === 'alto'))
+  useTimbre(datos?.noLeidas, urgenteNuevo)
+  useEffect(() => {
+    window.addEventListener('alertaoax-aviso', recargar)
+    return () => window.removeEventListener('alertaoax-aviso', recargar)
+  }, [recargar])
   const [abierto, setAbierto] = useState(false)
   const caja = useRef(null)
 
@@ -66,22 +74,24 @@ export default function Notificaciones() {
             )}
           </div>
           {lista.length === 0 ? (
-            <p className="px-4 py-5 text-tenue">Aún no has recibido avisos. Te llegarán cuando se publique una alerta en tu región ({usuario?.region}).</p>
+            <p className="px-4 py-5 text-tenue">Aún no has recibido avisos. Te llegarán cuando se publique una alerta en tu región ({usuario?.region}) y cuando Protección Civil atienda tus reportes.</p>
           ) : (
             <ul className="max-h-[60dvh] overflow-y-auto">
               {lista.slice(0, 20).map((n) => (
                 <li key={n.id} className="border-b border-linea last:border-0">
                   <Link
-                    to={`/alertas/${n.alerta_id}`}
+                    to={n.titulo_aviso ? (n.enlace || '/') : `/alertas/${n.alerta_id}`}
                     onClick={() => { setAbierto(false); if (!n.leida) api.patch(`/notifications/${n.id}/leida`).then(recargar).catch(() => {}) }}
                     className={`flex flex-col gap-1 px-4 py-3 text-tinta no-underline hover:bg-acento-suave ${n.leida ? '' : 'bg-acento-suave'}`}
                   >
                     <span className="flex items-center gap-2">
-                      <InsigniaNivel nivel={n.nivel} />
-                      {!n.vigente && <span className="text-nota text-tenue">Terminó</span>}
+                      {n.titulo_aviso
+                        ? <span className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte"><Icono nombre={n.tipo_aviso?.startsWith('reporte') ? 'reporte' : 'info'} tam={13} /> {n.tipo_aviso?.startsWith('reporte') ? 'Tu reporte' : 'Tu cuenta'}</span>
+                        : <><InsigniaNivel nivel={n.nivel} />{!n.vigente && <span className="text-nota text-tenue">Terminó</span>}</>}
                       {!n.leida && <span className="ml-auto size-2.5 rounded-full bg-acento" aria-label="Sin leer" />}
                     </span>
-                    <span className={n.leida ? '' : 'font-bold'}>{n.titulo}</span>
+                    <span className={n.leida ? '' : 'font-bold'}>{n.titulo_aviso ?? n.titulo}</span>
+                    {n.cuerpo_aviso && <span className="text-nota text-tinta-suave">{n.cuerpo_aviso}</span>}
                     <span className="text-nota text-tenue">{haceCuanto(n.creada_en)}</span>
                   </Link>
                 </li>
