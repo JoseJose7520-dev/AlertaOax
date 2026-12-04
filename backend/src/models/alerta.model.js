@@ -1,7 +1,7 @@
 import { consulta, pool } from '../config/db.js'
 
 const SELECT_ALERTA = `
-  SELECT a.id, a.tipo, a.nivel, a.titulo, a.descripcion, a.emitida_en, a.vigente_hasta,
+  SELECT a.id, a.tipo, a.nivel, a.titulo, a.descripcion, a.emitida_en, a.vigente_hasta, a.actualizada_en,
          r.nombre AS region, a.municipio,
          u.nombre AS autor,
          COALESCE(au.institucion, 'Administración AlertaOax') AS institucion,
@@ -64,7 +64,7 @@ export async function buscarAlerta(id) {
 /** Alertas que publicó una autoridad (vigentes y vencidas), con cuántas personas fueron notificadas. */
 export async function listarPorAutor(autoridadId) {
   const { rows } = await consulta(
-    `SELECT a.id, a.tipo, a.nivel, a.titulo, a.emitida_en, a.vigente_hasta,
+    `SELECT a.id, a.tipo, a.nivel, a.titulo, a.emitida_en, a.vigente_hasta, a.actualizada_en,
             r.nombre AS region, a.municipio,
             (a.vigente_hasta > NOW()) AS vigente,
             (SELECT COUNT(*)::int FROM notificaciones n WHERE n.alerta_id = a.id) AS notificados
@@ -90,7 +90,7 @@ export async function listarParaPanel(regionId = null) {
     filtro = 'WHERE a.region_id = $1'
   }
   const { rows } = await consulta(
-    `SELECT a.id, a.tipo, a.nivel, a.titulo, a.emitida_en, a.vigente_hasta, a.autoridad_id,
+    `SELECT a.id, a.tipo, a.nivel, a.titulo, a.municipio, a.emitida_en, a.vigente_hasta, a.actualizada_en, a.autoridad_id,
             r.nombre AS region, a.municipio,
             u.nombre AS autor, u.rol AS rol_autor,
             COALESCE(au.institucion, 'Administración AlertaOax') AS institucion,
@@ -116,6 +116,46 @@ export async function finalizarAlerta(id) {
     [id],
   )
   return rowCount > 0
+}
+
+/** Alerta con los datos internos que se necesitan para editarla (autor y región). */
+export async function buscarAlertaCompleta(id) {
+  const { rows } = await consulta(
+    `SELECT a.id, a.autoridad_id, a.region_id, r.nombre AS region, a.municipio, a.tipo, a.nivel, a.titulo, a.descripcion,
+            a.vigente_hasta, (a.vigente_hasta > NOW()) AS vigente
+     FROM alertas a JOIN regiones r ON r.id = a.region_id WHERE a.id = $1`,
+    [id],
+  )
+  return rows[0] ?? null
+}
+
+/**
+ * Guarda los cambios de una alerta y, en la MISMA transacción, la vuelve a poner como no leída (y arriba)
+ * en la campana de todas las personas activas de su región, incluidas las que se registraron después.
+ */
+export async function editarAlerta(id, { regionId, municipio, tipo, nivel, titulo, descripcion, vigenteHasta }) {
+  const cliente = await pool.connect()
+  try {
+    await cliente.query('BEGIN')
+    await cliente.query(
+      `UPDATE alertas SET municipio = $2, tipo = $3, nivel = $4, titulo = $5, descripcion = $6, vigente_hasta = $7, actualizada_en = NOW()
+       WHERE id = $1`,
+      [id, municipio, tipo, nivel, titulo, descripcion, vigenteHasta],
+    )
+    const notif = await cliente.query(
+      `INSERT INTO notificaciones (usuario_id, alerta_id)
+       SELECT id, $1 FROM usuarios WHERE region_id = $2 AND activo = TRUE
+       ON CONFLICT (usuario_id, alerta_id) DO UPDATE SET leida = FALSE, oculta = FALSE, creada_en = NOW()`,
+      [id, regionId],
+    )
+    await cliente.query('COMMIT')
+    return { notificados: notif.rowCount }
+  } catch (err) {
+    await cliente.query('ROLLBACK')
+    throw err
+  } finally {
+    cliente.release()
+  }
 }
 
 export async function autorDeAlerta(id) {

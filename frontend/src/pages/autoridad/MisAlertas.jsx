@@ -24,7 +24,7 @@ function Dato({ etiqueta, valor, icono }) {
 }
 
 /** Alerta publicada: franja de nivel, vigencia, personas notificadas, quién la publicó y botón Terminar. */
-function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar }) {
+function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar, puedeEditar }) {
   const n = NIVELES[a.nivel] ?? NIVELES.vigilancia
   return (
     <li className={`tarjeta relative flex flex-col gap-3 overflow-hidden p-4 pl-5 md:flex-row md:items-center md:gap-4 ${a.vigente ? '' : 'opacity-75'}`}>
@@ -37,6 +37,7 @@ function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar }) {
             {a.vigente
               ? <span className="inline-flex items-center gap-1 rounded-full bg-riesgo-bajo-fondo px-2 py-0.5 text-nota font-bold text-ok-texto"><span className="size-1.5 rounded-full bg-riesgo-bajo" aria-hidden="true" /> Vigente</span>
               : <span className="rounded-full bg-hundido px-2 py-0.5 text-nota font-bold text-tinta-suave">Terminada</span>}
+            {a.actualizada_en && <span className="rounded-full bg-acento-claro px-2 py-0.5 text-nota font-bold text-acento dark:text-acento-fuerte">Actualizada {haceCuanto(a.actualizada_en)}</span>}
           </span>
           <span className="text-subtitulo font-bold">{a.titulo}</span>
           <span className="text-nota text-tenue">
@@ -48,7 +49,7 @@ function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar }) {
           </span>
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 md:shrink-0 md:justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2 md:shrink-0 md:justify-end">
         <span className="flex items-center gap-1.5 text-nota text-tinta-suave" title="Personas notificadas">
           <Icono nombre="campana" tam={18} className="text-tenue" /> <strong className="text-texto">{a.notificados}</strong> notificadas
         </span>
@@ -56,6 +57,11 @@ function TarjetaPublicada({ a, onTerminar, puedeTerminar, onEliminar }) {
           <button type="button" onClick={() => onEliminar(a)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-nota font-bold text-tenue hover:bg-riesgo-critico-fondo hover:text-riesgo-critico-texto" aria-label={`Eliminar la alerta ${a.titulo}`}>
             <Icono nombre="eliminar" tam={18} /> Eliminar
           </button>
+        )}
+        {puedeEditar && (
+          <Link to={`/autoridad/alertas/${a.id}/editar`} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-linea-fuerte px-3.5 text-nota font-bold text-tinta no-underline hover:bg-hundido" aria-label={`Editar la alerta ${a.titulo}`}>
+            <Icono nombre="editar" tam={16} /> Editar
+          </Link>
         )}
         {a.vigente && puedeTerminar && (
           <button type="button" onClick={() => onTerminar(a)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border-[1.5px] border-riesgo-critico/50 px-3.5 text-nota font-bold text-riesgo-critico-texto hover:bg-riesgo-critico-fondo">
@@ -130,8 +136,8 @@ export default function MisAlertas() {
       <Encabezado rotulo={esAdmin ? 'Administración' : 'Panel de autoridad'} titulo={esAdmin ? 'Alertas publicadas' : 'Alertas'} icono="lista"
         acciones={<Link to="/autoridad" className="btn-principal"><Icono nombre="megafono" tam={20} peso="fill" /> Nueva alerta</Link>}>
         {esAdmin
-          ? 'Revisa las alertas que publican las autoridades de todo Oaxaca. Puedes terminar o eliminar cualquiera que no corresponda.'
-          : 'Las que publicaste y las que publicaron otras autoridades o el administrador en todo Oaxaca. Termina las tuyas si el riesgo pasó antes de lo previsto.'}
+          ? 'Revisa las alertas que publican las autoridades de todo Oaxaca. Puedes editar las vigentes, y terminar o eliminar cualquiera que no corresponda.'
+          : 'Las que publicaste y las que publicaron otras autoridades o el administrador en todo Oaxaca. Edita las tuyas si cambia el riesgo (por ejemplo, para bajar el nivel) o termínalas si ya pasó.'}
       </Encabezado>
       <Filtros etiqueta="Qué alertas ver" valor={ambito} onCambio={setAmbito}
         opciones={[['mias', 'Publicadas por mí'], ...(miRegion ? [['region', `Mi región (${miRegion})`]] : []), ['todas', 'Todas las de Oaxaca']]} />
@@ -163,7 +169,8 @@ export default function MisAlertas() {
       )}
       {lista.length > 0 && (
         <ul className="flex flex-col gap-2.5">
-          {lista.map((a) => <TarjetaPublicada key={a.id} a={a} onTerminar={setTerminando} puedeTerminar={a.es_mia || esAdmin} onEliminar={esAdmin ? setEliminando : null} />)}
+          {lista.map((a) => <TarjetaPublicada key={a.id} a={a} onTerminar={setTerminando} puedeTerminar={a.es_mia || esAdmin} onEliminar={esAdmin ? setEliminando : null}
+            puedeEditar={a.vigente && (a.es_mia || (esAdmin && (!miRegion || a.region === miRegion)))} />)}
         </ul>
       )}
       <Confirmar

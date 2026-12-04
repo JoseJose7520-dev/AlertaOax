@@ -18,7 +18,9 @@ export default function NotificacionesPanel() {
   const { usuario } = useAuth()
   const { datos, recargar } = useApi(`/notifications/panel?region=${encodeURIComponent(usuario?.region ?? '')}`, { intervalo: 15000 })
   // Timbre cuando llega un aviso nuevo con la app abierta; y recarga al instante si llega un push
-  const urgenteNuevo = (datos?.notificaciones ?? []).some((n) => !n.leida && (n.nivel === 'critico' || n.nivel === 'alto'))
+  // El timbre suena según lo más reciente sin leer: el nivel de la alerta, o «alto» si es un reporte ciudadano
+  const nuevo = (datos?.notificaciones ?? []).find((n) => !n.leida)
+  const urgenteNuevo = nuevo?.nivel ?? (nuevo?.reporte_id ? 'alto' : 'aviso')
   useTimbre(datos?.noLeidas, urgenteNuevo)
   useEffect(() => {
     window.addEventListener('alertaoax-aviso', recargar)
@@ -113,7 +115,7 @@ export default function NotificacionesPanel() {
                           ? <span className="inline-flex items-center gap-1 rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte"><Icono nombre={n.tipo_aviso === 'solicitud_nueva' ? 'escudo' : 'info'} tam={13} /> {n.tipo_aviso === 'solicitud_nueva' ? 'Solicitud de autoridad' : 'Tu cuenta'}</span>
                           : esReporte
                           ? <span className="inline-flex items-center gap-1 rounded-full bg-riesgo-alto-fondo px-2 py-0.5 text-mini font-bold text-riesgo-alto-texto"><Icono nombre="reporte" tam={13} /> Reporte ciudadano</span>
-                          : <><span className="rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte">Alerta publicada</span><InsigniaNivel nivel={n.nivel} /></>}
+                          : <><span className="rounded-full bg-acento-claro px-2 py-0.5 text-mini font-bold text-acento dark:text-acento-fuerte">{n.actualizada_en ? 'Alerta actualizada' : 'Alerta publicada'}</span><InsigniaNivel nivel={n.nivel} /></>}
                         {!n.leida && <span className="ml-auto size-2.5 rounded-full bg-acento" aria-label="Sin leer" />}
                       </span>
                       <span className={n.leida ? '' : 'font-bold'}>

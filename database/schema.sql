@@ -324,3 +324,6 @@ ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS enlace VARCHAR(200);
 ALTER TABLE reportes ADD COLUMN IF NOT EXISTS tipo_otro VARCHAR(80);
 -- «Limpiar notificaciones»: se ocultan de la campana sin borrarlas (siguen contando en las métricas)
 ALTER TABLE notificaciones ADD COLUMN IF NOT EXISTS oculta BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Edición de alertas: cuándo se actualizó por última vez (nivel, indicaciones, vigencia...)
+ALTER TABLE alertas ADD COLUMN IF NOT EXISTS actualizada_en TIMESTAMPTZ;

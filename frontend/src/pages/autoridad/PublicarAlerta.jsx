@@ -1,11 +1,13 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useApi } from '../../hooks/useApi.js'
 import { api } from '../../services/api.js'
 import { ICONO_TIPO, NIVELES, ORDEN_NIVELES, TIPOS_ALERTA, fechaCorta } from '../../utils/catalogos.js'
 import { EscalaNivel } from '../../components/TarjetaAlerta.jsx'
 import Aviso from '../../components/Aviso.jsx'
+import Cargando from '../../components/Cargando.jsx'
+import { TarjetaActivarAvisos } from '../../components/AvisosPush.jsx'
 import Confirmar from '../../components/Confirmar.jsx'
 import Icono from '../../components/Icono.jsx'
 import SelectorMunicipio from '../../components/SelectorMunicipio.jsx'
@@ -20,7 +22,24 @@ function enHoras(horas) {
   return d.toISOString().slice(0, 16)
 }
 
+/** Fecha ISO del servidor → valor para <input type="datetime-local"> en hora local. */
+function aLocal(iso) {
+  const d = new Date(iso)
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset())
+  return d.toISOString().slice(0, 16)
+}
+
+const CAMBIO_NIVEL = { critico: 4, alto: 3, medio: 2, vigilancia: 1 }
+
+/**
+ * Formulario de alerta. En /autoridad/alertas/:id/editar sirve para EDITAR una alerta vigente
+ * (bajar o subir el nivel, corregir indicaciones, cambiar el municipio de la misma región o la vigencia).
+ */
 export default function PublicarAlerta() {
+  const { id } = useParams()
+  const editando = Boolean(id)
+  const navegar = useNavigate()
+  const original = useApi(editando ? `/alerts/${id}` : null)
   const { usuario: sesion } = useAuth()
   // La región se toma fresca del servidor: si el administrador la acaba de cambiar, se ve al instante
   const yo = useApi('/auth/me')
@@ -37,6 +56,13 @@ export default function PublicarAlerta() {
   }, [catalogo.datos, esAdmin, usuario.region])
   const regionDe = (m) => Object.keys(municipios).find((r) => municipios[r].includes(m)) ?? null
   const [form, setForm] = useState(inicial)
+  // Al editar: el formulario arranca con los datos actuales de la alerta
+  const previa = original.datos?.alerta
+  useEffect(() => {
+    if (previa) {
+      setForm({ tipo: previa.tipo, nivel: previa.nivel, municipio: previa.municipio ?? '', titulo: previa.titulo, descripcion: previa.descripcion, vigenteHasta: aLocal(previa.vigente_hasta) })
+    }
+  }, [previa])
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
   const [resultado, setResultado] = useState(null)
@@ -60,13 +86,14 @@ export default function PublicarAlerta() {
     setConfirmando(true)
   }
 
-  // Paso 2: publicar de verdad
+  // Paso 2: publicar (o guardar los cambios) de verdad
   async function publicar() {
     setEnviando(true)
     try {
-      const r = await api.post('/alerts/publish', { ...form, vigenteHasta: new Date(form.vigenteHasta).toISOString() })
+      const cuerpo = { ...form, vigenteHasta: new Date(form.vigenteHasta).toISOString() }
+      const r = editando ? await api.patch(`/alerts/${id}`, cuerpo) : await api.post('/alerts/publish', cuerpo)
       setResultado(r)
-      setForm(inicial)
+      if (!editando) setForm(inicial)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -81,26 +108,47 @@ export default function PublicarAlerta() {
         <span className="flex size-18 items-center justify-center rounded-full bg-riesgo-bajo-fondo text-ok-texto ring-8 ring-riesgo-bajo-fondo/50">
           <Icono nombre="ok" tam={40} peso="fill" />
         </span>
-        <h1 className="text-titular font-bold">Alerta publicada</h1>
+        <h1 className="text-titular font-bold">{editando ? 'Alerta actualizada' : 'Alerta publicada'}</h1>
         <p className="text-tinta-suave">{resultado.mensaje}</p>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setResultado(null)} className="btn-principal">Publicar otra</button>
+          {editando
+            ? <button type="button" onClick={() => navegar('/autoridad')} className="btn-principal">Publicar una nueva</button>
+            : <button type="button" onClick={() => setResultado(null)} className="btn-principal">Publicar otra</button>}
           <Link to="/autoridad/alertas" className="btn-neutro min-h-13">Ver mis alertas</Link>
         </div>
       </section>
     )
   }
 
+  if (editando && original.cargando) return <Cargando />
+  if (editando && (original.error || (previa && !previa.vigente))) {
+    return (
+      <section className="flex max-w-xl flex-col items-start gap-4">
+        <Aviso tipo="error">{original.error || 'Esta alerta ya terminó y no se puede editar. Si el riesgo volvió, publica una nueva.'}</Aviso>
+        <Link to="/autoridad/alertas" className="btn-neutro min-h-13">Volver a alertas</Link>
+      </section>
+    )
+  }
+  const bajaNivel = editando && previa && CAMBIO_NIVEL[form.nivel] < CAMBIO_NIVEL[previa.nivel]
+  const subeNivel = editando && previa && CAMBIO_NIVEL[form.nivel] > CAMBIO_NIVEL[previa.nivel]
+
   return (
     <div className="flex flex-wrap items-start gap-7">
+      {!editando && <div className="w-full"><TarjetaActivarAvisos /></div>}
       <form onSubmit={revisar} className="tarjeta flex min-w-0 flex-[2_1_420px] flex-col gap-4.5 p-6" noValidate>
         <div className="flex items-start gap-3.5">
           <span className="icono-caja size-12 bg-acento-claro text-acento dark:text-acento-fuerte"><Icono nombre="megafono" tam={28} /></span>
           <div>
-            <p className="rotulo text-tenue">Emisión oficial</p>
-            <h1 className="text-titular font-bold">Nueva alerta</h1>
+            <p className="rotulo text-tenue">{editando ? `Alerta #${id} · vigente` : 'Emisión oficial'}</p>
+            <h1 className="text-titular font-bold">{editando ? 'Editar alerta' : 'Nueva alerta'}</h1>
           </div>
         </div>
+        {editando && (
+          <p className="rounded-xl bg-hundido p-3 text-nota text-tinta-suave">
+            Cambia lo que haga falta: si el riesgo bajó, baja el nivel; si ya pasó del todo, mejor usa «Terminar» en la lista de alertas.
+            Al guardar se vuelve a avisar a toda la región con lo que cambió.
+          </p>
+        )}
 
         <div className="flex flex-wrap gap-4">
           <label className="etiqueta flex-[1_1_200px]">
@@ -158,8 +206,9 @@ export default function PublicarAlerta() {
         <Aviso tipo="error">{error}</Aviso>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn-principal">Revisar y publicar</button>
-          <span className="text-nota text-tenue">Se notificará a todas las personas registradas en <strong>{regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'}</strong>{(form.nivel === 'critico' || form.nivel === 'alto') && <>, y por ser riesgo {form.nivel === 'critico' ? 'crítico' : 'alto'} también les llegará un aviso por correo</>}.</span>
+          <button type="submit" className="btn-principal">{editando ? 'Revisar y guardar cambios' : 'Revisar y publicar'}</button>
+          {editando && <Link to="/autoridad/alertas" className="btn-neutro min-h-13">Cancelar</Link>}
+          <span className="text-nota text-tenue">{editando ? 'Se volverá a notificar' : 'Se notificará'} a todas las personas registradas en <strong>{regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'}</strong>{(form.nivel === 'critico' || form.nivel === 'alto') && <>, y por ser riesgo {form.nivel === 'critico' ? 'crítico' : 'alto'} también les llegará un aviso por correo</>}.</span>
         </div>
       </form>
 
@@ -180,16 +229,21 @@ export default function PublicarAlerta() {
 
       <Confirmar
         abierto={confirmando}
-        titulo={`¿Publicar alerta ${n.color} (riesgo ${n.nombre.toLowerCase()})?`}
-        textoConfirmar="Sí, publicar"
+        titulo={editando
+          ? (bajaNivel || subeNivel ? `¿${bajaNivel ? 'Bajar' : 'Subir'} la alerta a ${n.color} (riesgo ${n.nombre.toLowerCase()})?` : '¿Guardar los cambios de la alerta?')
+          : `¿Publicar alerta ${n.color} (riesgo ${n.nombre.toLowerCase()})?`}
+        textoConfirmar={editando ? 'Sí, guardar' : 'Sí, publicar'}
         claseConfirmar={`inline-flex min-h-13 items-center justify-center rounded-2xl px-5 text-subtitulo font-bold ${n.clases.sobre} ${n.clases.solido} disabled:opacity-60`}
         enviando={enviando}
         onConfirmar={publicar}
         onCancelar={() => setConfirmando(false)}
       >
         <p>
-          Se enviará a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'}</strong> y no se puede deshacer.
+          {editando
+            ? <>Se avisará del cambio a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? previa?.region}</strong>, con notificación en su celular.</>
+            : <>Se enviará a <strong className="text-tinta">todas las personas registradas en {regionDe(form.municipio) ?? usuario.region ?? 'la región del municipio'}</strong> y no se puede deshacer.</>}
         </p>
+        {editando && previa && previa.nivel !== form.nivel && <p>Nivel: {NIVELES[previa.nivel]?.nombre} → <strong className="text-tinta">{n.nombre}</strong></p>}
         <p><strong className="text-tinta">{form.titulo}</strong></p>
         <p>{TIPOS_ALERTA[form.tipo]} · {form.municipio} · Vigente hasta {fechaCorta(form.vigenteHasta)}</p>
       </Confirmar>

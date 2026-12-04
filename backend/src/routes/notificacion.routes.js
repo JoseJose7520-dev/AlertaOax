@@ -59,12 +59,15 @@ router.post('/push/prueba', asyncHandler(async (req, res) => {
   if (!suscripciones.length) {
     throw new ErrorHttp(409, 'Este dispositivo todavía no tiene las notificaciones activadas. Toca la campana tachada para activarlas.')
   }
+  // Se puede probar cómo vibra y suena cada nivel de riesgo (crítico, alto, medio, vigilancia) o un aviso general
+  const NIVELES_PRUEBA = { critico: 'Riesgo crítico', alto: 'Riesgo alto', medio: 'Riesgo medio', vigilancia: 'Vigilancia' }
+  const nivel = NIVELES_PRUEBA[req.body?.nivel] ? req.body.nivel : null
   const r = await enviarATodas(suscripciones, {
-    titulo: 'AlertaOax · Notificación de prueba',
+    titulo: `AlertaOax · Notificación de prueba${nivel ? ` · ${NIVELES_PRUEBA[nivel]}` : ''}`,
     cuerpo: 'Si ves esto, las alertas te llegarán a este dispositivo aunque la app esté cerrada.',
     url: '/',
     id: `prueba-${Date.now()}`,
-    urgente: true,
+    ...(nivel ? { nivel } : { urgente: false }),
   }, 'high')
   res.json({
     ...r,

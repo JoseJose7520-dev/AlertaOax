@@ -28,11 +28,12 @@ export async function enviarATodas(suscripciones, datos, urgencia = 'normal', tt
   return { entregados, total: suscripciones.length, codigos }
 }
 
-const datosAlerta = (alerta, url) => ({
-  titulo: `${TIPO[alerta.tipo] ?? 'Alerta'} · ${NIVEL[alerta.nivel] ?? ''} · ${alerta.municipio ? `${alerta.municipio}, ` : ''}${alerta.region}`,
-  cuerpo: `${alerta.titulo}\n${String(alerta.descripcion ?? '').slice(0, 160)}`,
+const datosAlerta = (alerta, url, { actualizada = false, cambios = '' } = {}) => ({
+  titulo: `${actualizada ? 'Alerta actualizada · ' : ''}${TIPO[alerta.tipo] ?? 'Alerta'} · ${NIVEL[alerta.nivel] ?? ''} · ${alerta.municipio ? `${alerta.municipio}, ` : ''}${alerta.region}`,
+  cuerpo: `${actualizada && cambios ? `${cambios}\n` : ''}${alerta.titulo}\n${String(alerta.descripcion ?? '').slice(0, 160)}`,
   url,
-  id: alerta.id,
+  // La etiqueta cambia al editarla: así el celular la vuelve a mostrar y a sonar aunque siga la anterior en pantalla
+  id: actualizada ? `${alerta.id}-${Date.now()}` : alerta.id,
   nivel: alerta.nivel,
   esAlerta: true,
 })
@@ -43,17 +44,25 @@ const urgenciaDe = () => 'high'
 const ttlDe = (alerta) => Math.max(60, Math.min(86400, Math.floor((new Date(alerta.vigente_hasta) - Date.now()) / 1000)))
 
 /**
- * Notificación push de una alerta a todos los celulares y navegadores suscritos de su región.
+ * Notificación push de una alerta a todos los celulares y navegadores suscritos de su región: ciudadanía,
+ * autoridades y administradores (cada rol abre la pantalla que le corresponde al tocarla).
  * Se llama en segundo plano: quien publica no espera.
  */
-export async function avisarAlertaPorPush(alerta, regionId) {
-  return enviarATodas(await suscripcionesDeRegion(regionId), datosAlerta(alerta, `/alertas/${alerta.id}`), urgenciaDe(alerta.nivel), ttlDe(alerta))
+export async function avisarAlertaPorPush(alerta, regionId, opciones = {}) {
+  const suscripciones = await suscripcionesDeRegion(regionId)
+  const ciudadania = suscripciones.filter((s) => s.rol === 'ciudadano')
+  const panel = suscripciones.filter((s) => s.rol !== 'ciudadano')
+  const [a, b] = await Promise.all([
+    enviarATodas(ciudadania, datosAlerta(alerta, `/alertas/${alerta.id}`, opciones), urgenciaDe(alerta.nivel), ttlDe(alerta)),
+    enviarATodas(panel, datosAlerta(alerta, '/autoridad/alertas', opciones), urgenciaDe(alerta.nivel), ttlDe(alerta)),
+  ])
+  return { entregados: a.entregados + b.entregados, total: a.total + b.total }
 }
 
 /** Push de una alerta a administradores de otras regiones (supervisión de lo que publican las autoridades). */
-export async function avisarAlertaAAdminsPorPush(alerta, adminIds) {
-  const datos = datosAlerta(alerta, '/autoridad/mapa')
-  datos.titulo = `Nueva alerta publicada · ${datos.titulo}`
+export async function avisarAlertaAAdminsPorPush(alerta, adminIds, opciones = {}) {
+  const datos = datosAlerta(alerta, '/autoridad/alertas', opciones)
+  if (!opciones.actualizada) datos.titulo = `Nueva alerta publicada · ${datos.titulo}`
   return enviarATodas(await suscripcionesDeUsuarios(adminIds), datos, urgenciaDe(alerta.nivel), ttlDe(alerta))
 }
 

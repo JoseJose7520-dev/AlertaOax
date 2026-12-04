@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext.jsx'
 import { activarAvisos, desactivarAvisos, esIos, instalada, pushDisponible, suscripcionActual } from '../services/push.js'
 import Icono from './Icono.jsx'
 import { tocarTimbre } from '../utils/sonido.js'
@@ -84,6 +85,7 @@ export function BotonAvisosPush() {
 /** Tarjeta en Inicio para que la persona active las notificaciones (solo si todavía no lo hizo). */
 export function TarjetaActivarAvisos() {
   const { estado, mensaje, ocupado, cambiar } = useAvisosPush()
+  const rol = useAuth().usuario?.rol
   if (estado === 'cargando' || estado === 'activas' || estado === 'no-disponible') {
     return mensaje.texto && estado === 'activas' ? <p role="status" className="tarjeta p-4 text-nota font-semibold text-ok-texto">{mensaje.texto}</p> : null
   }
@@ -92,13 +94,17 @@ export function TarjetaActivarAvisos() {
     <section className="tarjeta flex flex-col gap-3 border-l-4 border-l-acento p-4 sm:flex-row sm:items-center">
       <span className="icono-caja size-12 shrink-0 bg-acento-claro text-acento dark:text-acento-fuerte"><Icono nombre="campanaSonando" tam={26} peso="fill" /></span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h2 className="font-bold">Recibe las alertas como notificación</h2>
+        <h2 className="font-bold">{rol === 'ciudadano' || !rol ? 'Recibe las alertas como notificación' : 'Activa las notificaciones en este dispositivo'}</h2>
         <p className="text-nota text-tinta-suave">
           {estado === 'bloqueadas'
             ? 'Bloqueaste las notificaciones de AlertaOax. Permítelas desde el candado junto a la dirección del sitio y recarga la página.'
             : iosSinInstalar
               ? 'En iPhone, primero instala la app: toca Compartir y luego «Agregar a pantalla de inicio». Después actívalas desde ahí.'
-              : 'Te avisamos en este celular o computadora en cuanto Protección Civil publique una alerta en tu región, aunque tengas la app cerrada.'}
+              : rol === 'administrador'
+                ? 'Recibe en este celular o computadora las alertas que publiquen las autoridades, los reportes ciudadanos y las solicitudes de cuenta de autoridad, aunque tengas la app cerrada.'
+                : rol === 'autoridad'
+                  ? 'Recibe en este celular o computadora las alertas de tu región (también las de otras autoridades) y los reportes ciudadanos nuevos, aunque tengas la app cerrada.'
+                  : 'Te avisamos en este celular o computadora en cuanto Protección Civil publique una alerta en tu región, aunque tengas la app cerrada.'}
         </p>
         {mensaje.tipo === 'error' && mensaje.texto && <p className="text-nota font-semibold text-riesgo-critico-texto">{mensaje.texto}</p>}
       </div>
@@ -115,17 +121,20 @@ export function TarjetaActivarAvisos() {
  * Mi perfil → «Notificaciones en este celular o computadora»: estado, activar/apagar, probar y ayuda.
  * Sirve para confirmar en el teléfono que las notificaciones sí llegan (con la app cerrada).
  */
+const PRUEBAS = [['critico', 'Crítico'], ['alto', 'Alto'], ['medio', 'Medio'], ['vigilancia', 'Vigilancia'], ['aviso', 'Aviso general']]
+
 export function PanelAvisosDispositivo() {
   const { estado, mensaje, ocupado, cambiar } = useAvisosPush()
   const [prueba, setPrueba] = useState({ tipo: 'info', texto: '' })
   const [probando, setProbando] = useState(false)
 
+  const [nivelPrueba, setNivelPrueba] = useState('alto')
   async function probar() {
     setProbando(true)
     setPrueba({ tipo: 'info', texto: '' })
     try {
       const { api } = await import('../services/api.js')
-      const r = await api.post('/notifications/push/prueba')
+      const r = await api.post('/notifications/push/prueba', { nivel: nivelPrueba })
       setPrueba({ tipo: r.entregados ? 'exito' : 'error', texto: r.mensaje })
     } catch (err) {
       setPrueba({ tipo: 'error', texto: err.message })
@@ -159,12 +168,26 @@ export function PanelAvisosDispositivo() {
           </button>
         )}
         {estado === 'activas' && (
-          <button type="button" onClick={probar} disabled={probando} className="btn-principal min-h-11 text-nota">
-            <Icono nombre="enviar" tam={18} /> {probando ? 'Enviando…' : 'Enviar notificación de prueba'}
-          </button>
+          <span className="flex flex-wrap items-center gap-2">
+            <select aria-label="Nivel de la notificación de prueba" className="campo min-h-11 w-auto py-0 text-nota" value={nivelPrueba} onChange={(e) => setNivelPrueba(e.target.value)}>
+              {PRUEBAS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+            </select>
+            <button type="button" onClick={probar} disabled={probando} className="btn-principal min-h-11 text-nota">
+              <Icono nombre="enviar" tam={18} /> {probando ? 'Enviando…' : 'Enviar notificación de prueba'}
+            </button>
+          </span>
         )}
-        <button type="button" onClick={() => tocarTimbre(false)} className="btn-neutro min-h-11 text-nota"><Icono nombre="campana" tam={18} /> Escuchar timbre</button>
-        <button type="button" onClick={() => tocarTimbre(true)} className="btn-neutro min-h-11 text-nota"><Icono nombre="sirena" tam={18} /> Timbre urgente</button>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="text-nota font-bold">Escucha cómo suena cada nivel con la app abierta:</p>
+        <div className="flex flex-wrap gap-2">
+          {PRUEBAS.map(([v, t]) => (
+            <button key={v} type="button" onClick={() => tocarTimbre(v)} className="btn-neutro min-h-10 text-nota">
+              <Icono nombre={v === 'critico' || v === 'alto' ? 'sirena' : 'campana'} tam={18} /> {t}
+            </button>
+          ))}
+        </div>
+        <p className="text-mini text-tenue">Crítico: sirena rápida e insistente · Alto: pitidos seguidos · Medio: «din-don» dos veces · Vigilancia: un tono suave, una sola vez. Con la app cerrada, la notificación usa el sonido de notificaciones de tu celular y vibra con el mismo ritmo de cada nivel.</p>
       </div>
       {mensaje.texto && <p className={`text-nota font-semibold ${mensaje.tipo === 'error' ? 'text-riesgo-critico-texto' : 'text-ok-texto'}`}>{mensaje.texto}</p>}
       {prueba.texto && <p className={`text-nota font-semibold ${prueba.tipo === 'error' ? 'text-riesgo-critico-texto' : 'text-ok-texto'}`}>{prueba.texto}</p>}
